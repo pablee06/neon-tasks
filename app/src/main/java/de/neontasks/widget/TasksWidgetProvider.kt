@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
+import de.neontasks.MainActivity
 import de.neontasks.R
 import de.neontasks.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -19,34 +21,63 @@ class TasksWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private const val MAX_WIDGET_TASKS = 3
+        private val TASK_VIEW_IDS = intArrayOf(
+            R.id.widget_task_1,
+            R.id.widget_task_2,
+            R.id.widget_task_3
+        )
+
         fun refresh(context: Context) {
+            val appContext = context.applicationContext
             CoroutineScope(Dispatchers.IO).launch {
-                val tasks = AppDatabase.get(context).taskDao().widgetTasks()
-                val manager = AppWidgetManager.getInstance(context)
-                val component = ComponentName(context, TasksWidgetProvider::class.java)
-                val ids = manager.getAppWidgetIds(component)
-                ids.forEach { id ->
-                    val views = RemoteViews(context.packageName, R.layout.widget_tasks)
-                    views.removeAllViews(R.id.task_rows)
+                val tasks = AppDatabase.get(appContext).taskDao().widgetTasks()
+                val manager = AppWidgetManager.getInstance(appContext)
+                val component = ComponentName(appContext, TasksWidgetProvider::class.java)
+                val widgetIds = manager.getAppWidgetIds(component)
+
+                widgetIds.forEach { widgetId ->
+                    val views = RemoteViews(appContext.packageName, R.layout.widget_tasks)
+
+                    // Tapping anywhere on the widget opens the app.
+                    val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val openAppPendingIntent = PendingIntent.getActivity(
+                        appContext,
+                        0,
+                        openAppIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+
+                    val visibleTasks = tasks.take(MAX_WIDGET_TASKS)
+                    TASK_VIEW_IDS.forEachIndexed { index, viewId ->
+                        if (index < visibleTasks.size) {
+                            val task = visibleTasks[index]
+                            val priority = when (task.priority) {
+                                3 -> "KRITISCH"
+                                2 -> "HOCH"
+                                else -> "NORMAL"
+                            }
+                            views.setTextViewText(viewId, "• ${task.title}  [$priority]")
+                            views.setViewVisibility(viewId, View.VISIBLE)
+                        } else {
+                            views.setTextViewText(viewId, "")
+                            views.setViewVisibility(viewId, View.GONE)
+                        }
+                    }
+
                     views.setViewVisibility(
                         R.id.widget_empty,
-                        if (tasks.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+                        if (visibleTasks.isEmpty()) View.VISIBLE else View.GONE
                     )
-                    tasks.forEach { task ->
-                        val row = RemoteViews(context.packageName, R.layout.widget_task_row)
-                        row.setTextViewText(R.id.task_text, task.title)
-                        row.setBoolean(R.id.task_check, "setChecked", task.done)
-                        if (task.done) row.setTextColor(R.id.task_text, 0xFF788395.toInt())
-                        val intent = Intent(context, WidgetActionReceiver::class.java)
-                            .putExtra(WidgetActionReceiver.EXTRA_TASK_ID, task.id)
-                        val pending = PendingIntent.getBroadcast(
-                            context, task.id.toInt(), intent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        )
-                        row.setOnClickPendingIntent(R.id.task_check, pending)
-                        views.addView(R.id.task_rows, row)
-                    }
-                    manager.updateAppWidget(id, views)
+                    views.setTextViewText(
+                        R.id.widget_count,
+                        if (visibleTasks.isEmpty()) "" else "DEINE OFFENEN AUFGABEN"
+                    )
+
+                    manager.updateAppWidget(widgetId, views)
                 }
             }
         }
