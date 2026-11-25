@@ -11,6 +11,16 @@ import java.security.MessageDigest
 class MessageNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        DebugLog.write(this, "LISTENER", "Benachrichtigungszugriff verbunden")
+    }
+
+    override fun onListenerDisconnected() {
+        DebugLog.write(this, "LISTENER", "Benachrichtigungszugriff getrennt")
+        super.onListenerDisconnected()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val packageName = sbn.packageName ?: return
         val source = when (packageName) {
@@ -21,7 +31,14 @@ class MessageNotificationListener : NotificationListenerService() {
             else -> return
         }
         val prefs = getSharedPreferences("neon_ai_settings", MODE_PRIVATE)
-        if (!prefs.getBoolean("enabled_$source", true)) return
+        if (!prefs.getBoolean("enabled_$source", true)) {
+            DebugLog.write(this, "NOTIFICATION_SKIP", "$source ist in den Einstellungen deaktiviert")
+            return
+        }
+        if (SecureKeyStore.read(this).isNullOrBlank()) {
+            DebugLog.write(this, "NOTIFICATION_SKIP", "Gemini API-Key fehlt. $source-Benachrichtigung nicht analysiert.")
+            return
+        }
         val extras = sbn.notification.extras ?: return
         val sender = extras.getCharSequence("android.title")?.toString()?.trim().orEmpty()
         val text = buildString {
@@ -32,14 +49,27 @@ class MessageNotificationListener : NotificationListenerService() {
                 lines?.forEach { line -> if (isNotBlank()) append(" "); append(line) }
             }
         }.trim()
-        if (text.isBlank() || text.length < 4) return
+        if (text.isBlank() || text.length < 4) {
+            DebugLog.write(this, "NOTIFICATION_SKIP", "$source: Benachrichtigung enthält keinen auswertbaren Text")
+            return
+        }
+        DebugLog.write(this, "NOTIFICATION", "$source erkannt | Absender=${sender.ifBlank { "unbekannt" }} | Zeichen=${text.length}")
+        if (DebugLog.verboseEnabled(this)) DebugLog.write(this, "NOTIFICATION_CONTENT", "Absender=$sender | Nachricht=$text")
         val content = "$source|$sender|$text"
         val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
         val seen = getSharedPreferences("neon_ai_seen", MODE_PRIVATE)
-        if (seen.getBoolean(digest, false)) return
+        if (seen.getBoolean(digest, false)) {
+            DebugLog.write(this, "DUPLICATE", "$source-Benachrichtigung bereits verarbeitet")
+            return
+        }
         seen.edit().putBoolean(digest, true).apply()
-        // Keep the deduplication store bounded.
         if (seen.all.size > 500) seen.edit().clear().apply()
-        scope.launch { GeminiTaskAnalyzer.analyzeAndSave(applicationContext, source, sender, text) }
+        scope.launch {
+            try {
+                GeminiTaskAnalyzer.analyzeAndSave(applicationContext, source, sender, text)
+            } catch (e: Exception) {
+                DebugLog.write(applicationContext, "ANALYSE_EXCEPTION", "${e.javaClass.simpleName}: ${e.message}\n${e.stackTraceToString()}")
+            }
+        }
     }
 }

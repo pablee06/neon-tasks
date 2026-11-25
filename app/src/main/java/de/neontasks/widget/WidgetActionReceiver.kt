@@ -16,7 +16,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val dao = AppDatabase.get(context).taskDao()
-                dao.byId(id)?.let { dao.update(it.copy(done = !it.done)) }
+                dao.byId(id)?.let { dao.setDone(id, !it.done) }
                 TasksWidgetProvider.refresh(context)
             } finally {
                 pending.finish()
