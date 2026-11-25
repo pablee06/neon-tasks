@@ -13,6 +13,7 @@ class MessageProcessingWorker(context: Context, params: WorkerParameters) : Coro
         if (pending.attempts >= 5) {
             DebugLog.write(applicationContext, "GEMINI_RETRY_EXHAUSTED", "TRACE_ID=$id | 5 Versuche ausgeschöpft")
             db.pendingMessageDao().delete(id)
+            DebugLog.finishMessage(applicationContext, id, "Fehlgeschlagen", "Maximale Anzahl an Wiederholungen erreicht")
             TaskNotifications.showFailure(applicationContext, pending.source, pending.sender)
             return Result.failure()
         }
@@ -23,11 +24,13 @@ class MessageProcessingWorker(context: Context, params: WorkerParameters) : Coro
             AnalysisOutcome.Processed -> {
                 db.pendingMessageDao().delete(id)
                 DebugLog.write(applicationContext, if (attempt == 1) "MESSAGE_PROCESSED" else "GEMINI_RETRY_SUCCESS", "TRACE_ID=$id | Verarbeitung abgeschlossen")
+                DebugLog.finishMessage(applicationContext, id, "Erfolgreich", "Nachricht vollständig verarbeitet")
                 Result.success()
             }
             is AnalysisOutcome.Failed -> {
                 db.pendingMessageDao().delete(id)
                 DebugLog.write(applicationContext, "GEMINI_FINAL_FAILURE", "TRACE_ID=$id | ${result.reason}")
+                DebugLog.finishMessage(applicationContext, id, "Fehlgeschlagen", result.reason)
                 TaskNotifications.showFailure(applicationContext, pending.source, pending.sender)
                 Result.failure()
             }
@@ -35,10 +38,12 @@ class MessageProcessingWorker(context: Context, params: WorkerParameters) : Coro
                 if (attempt >= 5) {
                     db.pendingMessageDao().delete(id)
                     DebugLog.write(applicationContext, "GEMINI_RETRY_EXHAUSTED", "TRACE_ID=$id | ${result.reason}")
+                    DebugLog.finishMessage(applicationContext, id, "Fehlgeschlagen", result.reason)
                     TaskNotifications.showFailure(applicationContext, pending.source, pending.sender)
                     Result.failure()
                 } else {
                     DebugLog.write(applicationContext, "GEMINI_RETRY_SCHEDULED", "TRACE_ID=$id | nächster Versuch in ${result.delaySeconds}s | ${result.reason}")
+                    DebugLog.finishMessage(applicationContext, id, "Wird erneut versucht", "Nächster Versuch in ${result.delaySeconds}s: ${result.reason}")
                     MessageQueue.enqueue(applicationContext, id, result.delaySeconds)
                     Result.success()
                 }

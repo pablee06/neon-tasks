@@ -45,3 +45,16 @@ Das Projekt verwendet Android Gradle Plugin 8.7.3, Gradle 8.9 und Java 17. Ein A
 - Wenn alle Modelle fehlschlagen, greift weiterhin die vorhandene WorkManager-Warteschlange mit späteren Wiederholungsversuchen.
 
 Hinweis: Die Google-Model-API liefert keine Preis-/Free-Tier-Metadaten. Deshalb wird die Modellauswahl auf eine gepflegte Allowlist von Modellen beschränkt, die laut Google-Preisseite kostenlose Standard-Text-Ein- und -Ausgabe anbieten. Modellverfügbarkeit und Kontingente können je API-Key abweichen.
+
+## Mehrere Aufgaben aus einer Nachricht
+
+Die Gemini-Analyse kann mehrere voneinander unabhängige Aufgaben aus einer einzelnen E-Mail oder Nachricht erkennen. Gemini liefert dafür ein `tasks`-Array; jede Aufgabe wird separat mit eigener Frist, Priorität und Kategorie gespeichert und einzeln protokolliert/notifiziert. Reine Informationen und bloße Terminhinweise sollen weiterhin keine Aufgaben erzeugen. Die Duplikaterkennung verwendet die jeweilige Aufgabenidentität innerhalb der Nachricht, damit mehrere Aufgaben aus derselben Nachricht nicht gegenseitig blockiert werden.
+
+
+## Bestätigung bei mehrdeutigen Nachrichten (Version 1.4)
+
+Kurze Aussagen oder Selbstnotizen wie „Geh jetzt ins Gym“ werden nicht automatisch als Aufgabe gespeichert. Gemini kann sie als mögliche Aufgabe einstufen und eine Benachrichtigung mit „Als Aufgabe speichern“ und „Keine Aufgabe“ anzeigen. Erst nach Bestätigung wird der Eintrag in die Aufgabenliste übernommen. Eindeutige, ausdrücklich an den Nutzer gerichtete Arbeitsaufträge werden weiterhin automatisch verarbeitet.
+
+## Nachrichtenbasierte Debug-Historie (Version 1.5)
+
+Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem Eintrag pro eingehender Nachricht. Die Übersicht zeigt Quelle (Gmail, WhatsApp, SMS oder System), Empfangszeit und Verarbeitungsstatus. Ein Eintrag kann aufgeklappt werden und enthält den lokalen Nachrichtentext sowie Zeitstempel, Gemini-Modellversuche, HTTP-Status, Serverantwort, Klassifikation, Task-Ergebnisse und Fehlerdetails. Wiederholungsversuche aktualisieren den Status desselben Eintrags. Der API-Key wird nicht protokolliert. Nachrichtentexte und Serverantworten werden lokal gespeichert; Debug-Exporte können deshalb private Inhalte enthalten.

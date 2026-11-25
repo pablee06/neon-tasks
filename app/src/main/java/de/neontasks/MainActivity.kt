@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.neontasks.ai.DebugLog
+import de.neontasks.ai.MessageLogEntry
 import de.neontasks.ai.GeminiTaskAnalyzer
 import de.neontasks.ai.SecureKeyStore
 import de.neontasks.data.AppDatabase
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
             var whatsappEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_WhatsApp", true)) }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
-            var logs by remember { mutableStateOf(DebugLog.read(this@MainActivity)) }
+            var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
 
             MaterialTheme(colorScheme = darkColorScheme(
@@ -75,7 +77,7 @@ class MainActivity : ComponentActivity() {
                             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Aufgaben") })
                             Tab(selected = selectedTab == 1, onClick = {
                                 selectedTab = 1
-                                logs = DebugLog.read(this@MainActivity)
+                                logs = DebugLog.readMessages(this@MainActivity)
                             }, text = { Text("Einstellungen") })
                         }
                         Spacer(Modifier.height(12.dp))
@@ -154,8 +156,8 @@ class MainActivity : ComponentActivity() {
                                     DebugLog.write(this@MainActivity, "SETTINGS", "Ausführliche Payload-Protokollierung=$it")
                                 },
                                 logs = logs,
-                                onRefreshLogs = { logs = DebugLog.read(this@MainActivity) },
-                                onClearLogs = { DebugLog.clear(this@MainActivity); logs = DebugLog.read(this@MainActivity) }
+                                onRefreshLogs = { logs = DebugLog.readMessages(this@MainActivity) },
+                                onClearLogs = { DebugLog.clear(this@MainActivity); logs = DebugLog.readMessages(this@MainActivity) }
                             )
                         }
                     }
@@ -296,7 +298,7 @@ private fun SettingsScreen(
     onSmsChange: (Boolean) -> Unit,
     verboseLogs: Boolean,
     onVerboseLogsChange: (Boolean) -> Unit,
-    logs: List<String>,
+    logs: List<MessageLogEntry>,
     onRefreshLogs: () -> Unit,
     onClearLogs: () -> Unit
 ) {
@@ -403,23 +405,61 @@ private fun SettingsScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DEBUG-PROTOKOLL", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Hier siehst du, welche Benachrichtigungen erkannt wurden, welche Anfrage an Gemini ging, den HTTP-Status, die Gemini-Antwort, Datenbankaktionen und Fehler inklusive Stacktrace.", color = Muted, fontSize = 10.sp)
+                Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. Tippe sie an, um Nachrichtentext, Gemini-Anfrage, Serverantwort, HTTP-Status, erkannte Aufgaben und Fehlerdetails zu sehen.", color = Muted, fontSize = 10.sp)
                 SettingSwitch("Ausführliche Nachrichteninhalte protokollieren", verboseLogs, onVerboseLogsChange)
-                Text("Achtung: Wenn aktiviert, werden der vollständige Prompt mit Nachrichtentext und die rohe Gemini-Antwort lokal im Debugprotokoll gespeichert. Der API-Key wird niemals protokolliert. Protokolle bleiben auf diesem Gerät.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+                Text("Der Nachrichtentext wird in der aufklappbaren Historie lokal auf diesem Gerät gespeichert. Wenn ausführliche Logs aktiviert sind, werden zusätzlich der vollständige Anfrage-Prompt und die geparste Gemini-Antwort protokolliert. Die rohe Serverantwort und HTTP-Fehlerdetails werden zur Fehlersuche ebenfalls gespeichert. Der API-Key wird niemals protokolliert. Teile einen Debug-Export nur, wenn du die enthaltenen Nachrichteninhalte weitergeben möchtest.", color = Color(0xFFFFC66D), fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onRefreshLogs, modifier = Modifier.weight(1f)) { Text("Aktualisieren") }
-                    OutlinedButton(onClick = { onRefreshLogs(); val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "NEON TASKS Debug-Export").putExtra(Intent.EXTRA_TEXT, DebugLog.read(context).joinToString("\n")); context.startActivity(Intent.createChooser(share, "Debugprotokoll teilen")) }, modifier = Modifier.weight(1f)) { Text("Export") }
+                    OutlinedButton(onClick = { onRefreshLogs(); val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "NEON TASKS Debug-Export").putExtra(Intent.EXTRA_TEXT, DebugLog.export(context)); context.startActivity(Intent.createChooser(share, "Debugprotokoll teilen")) }, modifier = Modifier.weight(1f)) { Text("Export") }
                     OutlinedButton(onClick = onClearLogs, modifier = Modifier.weight(1f)) { Text("Logs löschen") }
                 }
-                Text("${logs.size} Einträge · neueste Einträge unten", color = Muted, fontSize = 10.sp)
+                Text("${logs.size} Nachrichten / Vorgänge · neueste zuerst · zum Aufklappen antippen", color = Muted, fontSize = 10.sp)
+                var expandedLogs by remember { mutableStateOf(setOf<String>()) }
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF080A0F)), shape = RoundedCornerShape(10.dp)) {
-                    Column(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 330.dp).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 430.dp).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         if (logs.isEmpty()) {
-                            Text("Noch keine Logs vorhanden. Sende eine Testnachricht und tippe auf Aktualisieren.", color = Muted, fontSize = 11.sp)
+                            Text("Noch keine Nachrichten protokolliert. Sende eine Testnachricht und tippe auf Aktualisieren.", color = Muted, fontSize = 11.sp)
                         } else {
-                            logs.takeLast(100).forEach { line ->
-                                Text(line, color = if (line.contains("ERROR") || line.contains("EXCEPTION")) Color(0xFFFF8585) else Color(0xFFB9C7D8), fontSize = 9.sp, lineHeight = 13.sp)
-                                Spacer(Modifier.height(4.dp))
+                            logs.take(100).forEach { entry ->
+                                val expanded = entry.traceId in expandedLogs
+                                val statusColor = when (entry.status) {
+                                    "Erfolgreich" -> Color(0xFF65D69A)
+                                    "Fehlgeschlagen", "Fehler" -> Color(0xFFFF7777)
+                                    "Wird erneut versucht", "Wird verarbeitet" -> Color(0xFFFFC66D)
+                                    else -> Muted
+                                }
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        expandedLogs = if (expanded) expandedLogs - entry.traceId else expandedLogs + entry.traceId
+                                    }
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(entry.source.uppercase(), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date(entry.timestamp)), color = Muted, fontSize = 10.sp)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(entry.status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(entry.sender.ifBlank { entry.message.take(90).ifBlank { "Systemvorgang" } }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        if (expanded) {
+                                            HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+                                            Text("NACHRICHT", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            Text(entry.message.ifBlank { "Kein Nachrichtentext vorhanden." }, color = Color.White, fontSize = 11.sp)
+                                            Text("VERARBEITUNG / SERVER / FEHLER", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            if (entry.details.isEmpty()) Text("Noch keine Detailinformationen vorhanden.", color = Muted, fontSize = 10.sp)
+                                            entry.details.forEach { detail ->
+                                                Text(detail, color = if (detail.contains("ERROR") || detail.contains("EXCEPTION") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) Color(0xFFFF8585) else Color(0xFFB9C7D8), fontSize = 9.sp, lineHeight = 13.sp)
+                                            }
+                                            Text("TRACE: ${entry.traceId}", color = Muted, fontSize = 8.sp)
+                                        } else {
+                                            Text(if (entry.message.isNotBlank()) entry.message.take(110) else "Tippen für technische Details", color = Muted, fontSize = 10.sp, maxLines = 2)
+                                        }
+                                        Text(if (expanded) "▲ Zuklappen" else "▼ Details anzeigen", color = Cyan, fontSize = 9.sp)
+                                    }
+                                }
                             }
                         }
                     }

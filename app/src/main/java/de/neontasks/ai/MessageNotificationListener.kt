@@ -49,8 +49,6 @@ class MessageNotificationListener : NotificationListenerService() {
             DebugLog.write(this, "NOTIFICATION_SKIP", "$source: Benachrichtigung enthält keinen auswertbaren Text")
             return
         }
-        DebugLog.write(this, "NOTIFICATION", "$source erkannt | Absender=${sender.ifBlank { "unbekannt" }} | Zeichen=${text.length}")
-        if (DebugLog.verboseEnabled(this)) DebugLog.write(this, "NOTIFICATION_CONTENT", "Absender=$sender | Nachricht=$text")
         val content = "$source|$sender|$text"
         val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
         val traceId = digest.take(24)
@@ -61,7 +59,7 @@ class MessageNotificationListener : NotificationListenerService() {
                 if (inserted == -1L) {
                     DebugLog.write(applicationContext, "DUPLICATE", "TRACE_ID=$traceId | Nachricht bereits in Warteschlange")
                 } else {
-                    DebugLog.write(applicationContext, "NOTIFICATION_RECEIVED", "TRACE_ID=$traceId | $source | Absender=${sender.ifBlank { "unbekannt" }}")
+                    DebugLog.startMessage(applicationContext, traceId, source, sender, text)
                     MessageQueue.enqueue(applicationContext, traceId)
                 }
             } catch (e: Exception) {

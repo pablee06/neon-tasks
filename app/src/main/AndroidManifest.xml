@@ -23,6 +23,9 @@
             </intent-filter>
         </service>
         <receiver
+            android:name=".ai.TaskConfirmationReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".widget.TasksWidgetProvider"
             android:exported="true">
             <intent-filter>
