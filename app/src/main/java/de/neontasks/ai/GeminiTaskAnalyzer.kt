@@ -21,7 +21,62 @@ sealed class AnalysisOutcome {
 }
 
 object GeminiTaskAnalyzer {
-   private const val MODEL = "gemini-3.5-flash-lite"
+    private const val PREFS = "neon_ai_settings"
+    private const val SELECTED_MODEL_KEY = "gemini_selected_model"
+    private const val AVAILABLE_MODELS_KEY = "gemini_available_models"
+    // Models currently listed by Google's public pricing page as having standard free-tier text input/output.
+    // Keep this allowlist restrictive: the ListModels endpoint itself does not expose pricing tiers.
+    private val FREE_TIER_MODELS = listOf(
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite"
+    )
+    private val FALLBACK_MODELS = FREE_TIER_MODELS
+
+    fun selectedModel(context: Context): String = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getString(SELECTED_MODEL_KEY, FALLBACK_MODELS.first()).orEmpty().ifBlank { FALLBACK_MODELS.first() }
+
+    fun saveSelectedModel(context: Context, model: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SELECTED_MODEL_KEY, model).apply()
+    }
+
+    fun cachedModels(context: Context): List<String> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(AVAILABLE_MODELS_KEY, null)
+        val cached = try {
+            if (raw.isNullOrBlank()) emptyList() else (0 until JSONArray(raw).length()).map { JSONArray(raw).getString(it) }
+        } catch (_: Exception) { emptyList() }
+        return if (cached.isNotEmpty()) cached.distinct() else FALLBACK_MODELS
+    }
+
+    suspend fun refreshAvailableModels(context: Context, key: String): List<String> = withContext(Dispatchers.IO) {
+        require(key.isNotBlank()) { "API-Key fehlt" }
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("x-goog-api-key", key)
+        }
+        try {
+            val code = connection.responseCode
+            val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("HTTP $code: ${raw.take(300)}")
+            val modelsJson = JSONObject(raw).optJSONArray("models") ?: JSONArray()
+            val models = (0 until modelsJson.length()).mapNotNull { index ->
+                val item = modelsJson.optJSONObject(index) ?: return@mapNotNull null
+                val name = item.optString("name").removePrefix("models/")
+                val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                val supportsGenerate = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                if (name in FREE_TIER_MODELS && supportsGenerate) name else null
+            }.distinct().sortedBy { FREE_TIER_MODELS.indexOf(it) }
+            if (models.isEmpty()) throw IllegalStateException("Keines der bekannten kostenlosen Gemini-Modelle ist für diesen API-Key verfügbar")
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(AVAILABLE_MODELS_KEY, JSONArray(models).toString()).apply()
+            models
+        } finally { connection.disconnect() }
+    }
 
     suspend fun analyzeAndSave(context: Context, source: String, sender: String, message: String, traceId: String): AnalysisOutcome {
         DebugLog.write(context, "ANALYSE", "TRACE_ID=$traceId | Quelle=$source | Absender=${sender.ifBlank { "unbekannt" }} | Zeichen=${message.length}")
@@ -31,7 +86,7 @@ object GeminiTaskAnalyzer {
         val ownName = prefs.getString("own_name", "").orEmpty()
         val ownEmail = prefs.getString("own_email", "").orEmpty()
         val threshold = prefs.getInt("confidence_threshold", 85).coerceIn(60, 100)
-        val response = requestGemini(context, key, source, sender, message, ownName, ownEmail, threshold, traceId)
+        val response = requestGeminiWithFallback(context, key, source, sender, message, ownName, ownEmail, threshold, traceId)
         if (response is RequestResult.Retry) return AnalysisOutcome.Retry(response.delay, response.reason)
         if (response is RequestResult.Failed) return AnalysisOutcome.Failed(response.reason)
         val result = (response as RequestResult.Success).json
@@ -98,7 +153,32 @@ object GeminiTaskAnalyzer {
         data class Failed(val reason: String) : RequestResult()
     }
 
-    private suspend fun requestGemini(context: Context, key: String, source: String, sender: String, message: String, ownName: String, ownEmail: String, threshold: Int, traceId: String): RequestResult = withContext(Dispatchers.IO) {
+    private suspend fun requestGeminiWithFallback(context: Context, key: String, source: String, sender: String, message: String, ownName: String, ownEmail: String, threshold: Int, traceId: String): RequestResult {
+        val preferred = selectedModel(context)
+        val models = (listOf(preferred) + cachedModels(context)).distinct()
+        var lastRetry: RequestResult.Retry? = null
+        for ((index, model) in models.withIndex()) {
+            DebugLog.write(context, "GEMINI_MODEL_ATTEMPT", "TRACE_ID=$traceId | Modell=${model} | Fallback ${index + 1}/${models.size}")
+            when (val result = requestGeminiOnce(context, key, model, source, sender, message, ownName, ownEmail, threshold, traceId)) {
+                is RequestResult.Success -> {
+                    if (model != preferred) DebugLog.write(context, "GEMINI_FALLBACK_SUCCESS", "TRACE_ID=$traceId | Erfolgreich mit Ersatzmodell=$model | Standard bleibt=$preferred")
+                    return result
+                }
+                is RequestResult.Retry -> {
+                    lastRetry = result
+                    DebugLog.write(context, "GEMINI_MODEL_FALLBACK", "TRACE_ID=$traceId | Modell=$model fehlgeschlagen: ${result.reason} | nächstes Modell wird versucht")
+                }
+                is RequestResult.Failed -> {
+                    if (result.reason.startsWith("MODEL_UNAVAILABLE:")) {
+                        DebugLog.write(context, "GEMINI_MODEL_FALLBACK", "TRACE_ID=$traceId | Modell=$model nicht verfügbar | nächstes Modell wird versucht")
+                    } else return result
+                }
+            }
+        }
+        return lastRetry ?: RequestResult.Failed("Keines der verfügbaren Gemini-Modelle konnte die Anfrage verarbeiten")
+    }
+
+    private suspend fun requestGeminiOnce(context: Context, key: String, model: String, source: String, sender: String, message: String, ownName: String, ownEmail: String, threshold: Int, traceId: String): RequestResult = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             val today = java.time.LocalDate.now().toString()
@@ -126,9 +206,9 @@ $message"""
             val body = JSONObject()
                 .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("maxOutputTokens", 1024))
-            val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+            val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             val requestBody = body.toString()
-            DebugLog.write(context, "GEMINI_REQUEST", "TRACE_ID=$traceId | POST $endpoint | Modell=$MODEL | Bytes=${requestBody.length}")
+            DebugLog.write(context, "GEMINI_REQUEST", "TRACE_ID=$traceId | POST $endpoint | Modell=$model | Bytes=${requestBody.length}")
             if (DebugLog.verboseEnabled(context)) DebugLog.write(context, "GEMINI_REQUEST_BODY", "TRACE_ID=$traceId | $requestBody")
             conn = (endpoint.openConnection() as HttpURLConnection).apply { requestMethod = "POST"; connectTimeout = 15000; readTimeout = 25000; doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8"); setRequestProperty("x-goog-api-key", key) }
             conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
@@ -141,10 +221,12 @@ $message"""
                 val retryAfter = retryHeader?.toLongOrNull() ?: try {
                     retryHeader?.let { java.time.Duration.between(Instant.now(), ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()).seconds }
                 } catch (_: Exception) { null }
-                if (code == 429 || code in 500..599) return@withContext RequestResult.Retry(retryAfter?.coerceIn(1, 3600) ?: 60L, "HTTP $code")
+                if (code == 400 || code == 408 || code == 429 || code in 500..599) {
+                    return@withContext RequestResult.Retry(retryAfter?.coerceIn(1, 3600) ?: if (code == 400 || code == 408) 1L else 60L, "HTTP $code")
+                }
                 if (code == 404 && raw.contains("model", ignoreCase = true)) {
-                    DebugLog.write(context, "GEMINI_MODEL_UNAVAILABLE", "TRACE_ID=$traceId | Modell=$MODEL | HTTP 404")
-                    return@withContext RequestResult.Failed("Gemini-Modell $MODEL ist für diesen API-Key nicht verfügbar. Prüfe die Modellfreigabe in Google AI Studio.")
+                    DebugLog.write(context, "GEMINI_MODEL_UNAVAILABLE", "TRACE_ID=$traceId | Modell=$model | HTTP 404")
+                    return@withContext RequestResult.Failed("MODEL_UNAVAILABLE: $model")
                 }
                 return@withContext RequestResult.Failed("HTTP $code: ${raw.take(500)}")
             }
@@ -162,6 +244,12 @@ $message"""
         } catch (e: java.io.IOException) {
             DebugLog.write(context, "GEMINI_EXCEPTION", "TRACE_ID=$traceId | CONNECTION_ERROR | ${e.message}")
             RequestResult.Retry(60, "CONNECTION_ERROR")
+        } catch (e: org.json.JSONException) {
+            DebugLog.write(context, "GEMINI_EXCEPTION", "TRACE_ID=$traceId | INVALID_RESPONSE_JSON | ${e.message}")
+            RequestResult.Retry(30, "INVALID_RESPONSE_JSON")
+        } catch (e: IllegalStateException) {
+            DebugLog.write(context, "GEMINI_EXCEPTION", "TRACE_ID=$traceId | INVALID_RESPONSE | ${e.message}")
+            RequestResult.Retry(30, "INVALID_RESPONSE")
         } catch (e: Exception) {
             DebugLog.write(context, "GEMINI_EXCEPTION", "TRACE_ID=$traceId | ${e.javaClass.simpleName}: ${e.message}\n${e.stackTraceToString()}")
             RequestResult.Failed("${e.javaClass.simpleName}: ${e.message}")

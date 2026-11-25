@@ -33,3 +33,15 @@ Im GitHub-Repository den Workflow `Build NEON TASKS APK` ausführen. Das Artefak
 ## Build
 
 Das Projekt verwendet Android Gradle Plugin 8.7.3, Gradle 8.9 und Java 17. Ein APK-Build wurde in dieser Bearbeitungsumgebung nicht ausgeführt, da kein Android SDK und kein Gradle installiert waren. Der GitHub-Actions-Workflow kann den Debug-Build nach dem Push ausführen.
+
+
+## Gemini-Modellauswahl und automatischer Fallback
+
+- In **Einstellungen → Gemini-Modell** lässt sich das Standardmodell auswählen.
+- Über **Kostenlose Modelle aktualisieren** wird die Google-Model-Liste mit dem gespeicherten API-Key abgefragt und auf eine gepflegte Liste kostenloser Gemini-Textmodelle begrenzt.
+- Bei HTTP 400/408/429/5xx, Zeitüberschreitungen, Verbindungsfehlern oder einer unvollständigen/ungültigen Modellantwort versucht NEON TASKS automatisch weitere verfügbare kostenlose Modelle.
+- Das ausgewählte Standardmodell bleibt gespeichert; ein erfolgreicher Fallback ändert die Auswahl nicht.
+- API-Key-Fehler (z. B. HTTP 403) werden nicht durch sinnlose Modellwechsel kaschiert.
+- Wenn alle Modelle fehlschlagen, greift weiterhin die vorhandene WorkManager-Warteschlange mit späteren Wiederholungsversuchen.
+
+Hinweis: Die Google-Model-API liefert keine Preis-/Free-Tier-Metadaten. Deshalb wird die Modellauswahl auf eine gepflegte Allowlist von Modellen beschränkt, die laut Google-Preisseite kostenlose Standard-Text-Ein- und -Ausgabe anbieten. Modellverfügbarkeit und Kontingente können je API-Key abweichen.

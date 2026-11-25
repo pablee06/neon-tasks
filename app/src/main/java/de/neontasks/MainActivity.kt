@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.neontasks.ai.DebugLog
+import de.neontasks.ai.GeminiTaskAnalyzer
 import de.neontasks.ai.SecureKeyStore
 import de.neontasks.data.AppDatabase
 import de.neontasks.data.Task
@@ -299,6 +300,13 @@ private fun SettingsScreen(
     onRefreshLogs: () -> Unit,
     onClearLogs: () -> Unit
 ) {
+    val settingsScope = rememberCoroutineScope()
+    var availableModels by remember { mutableStateOf(GeminiTaskAnalyzer.cachedModels(context)) }
+    var selectedModel by remember { mutableStateOf(GeminiTaskAnalyzer.selectedModel(context)) }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var modelLoading by remember { mutableStateOf(false) }
+    var modelStatus by remember { mutableStateOf("Ausgewähltes Modell wird zuerst verwendet. Bei temporären Fehlern probiert NEON TASKS automatisch die anderen Modelle.") }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,6 +325,56 @@ private fun SettingsScreen(
                     Text(if (keySaved) "API-Key gespeichert" else "API-Key verschlüsselt speichern")
                 }
                 Text("Der API-Key wird nicht in Debuglogs geschrieben. Für eine veröffentlichte App sollte die Gemini-Anfrage über ein eigenes Backend laufen.", color = Muted, fontSize = 10.sp)
+                HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+                Text("GEMINI-MODELL", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Box {
+                    OutlinedButton(onClick = { modelMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedModel, modifier = Modifier.weight(1f))
+                        Text("⌄")
+                    }
+                    DropdownMenu(expanded = modelMenuExpanded, onDismissRequest = { modelMenuExpanded = false }) {
+                        availableModels.forEach { model ->
+                            DropdownMenuItem(
+                                text = { Text(model) },
+                                onClick = {
+                                    selectedModel = model
+                                    GeminiTaskAnalyzer.saveSelectedModel(context, model)
+                                    modelMenuExpanded = false
+                                    modelStatus = "Standardmodell gespeichert: $model"
+                                    DebugLog.write(context, "GEMINI_MODEL_SELECTED", "Standardmodell=$model")
+                                }
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (geminiKey.isBlank()) {
+                            modelStatus = "Bitte zuerst den Gemini API-Key speichern."
+                        } else {
+                            settingsScope.launch {
+                                modelLoading = true
+                                modelStatus = "Kostenlose Gemini-Modelle werden bei Google geprüft …"
+                                try {
+                                    availableModels = GeminiTaskAnalyzer.refreshAvailableModels(context, geminiKey.trim())
+                                    if (selectedModel !in availableModels) {
+                                        selectedModel = availableModels.first()
+                                        GeminiTaskAnalyzer.saveSelectedModel(context, selectedModel)
+                                    }
+                                    modelStatus = "${availableModels.size} kostenlose Modelle für diesen API-Key gefunden."
+                                    DebugLog.write(context, "GEMINI_MODELS_REFRESHED", "Verfügbare kostenlose Modelle=${availableModels.joinToString(",")}")
+                                } catch (e: Exception) {
+                                    modelStatus = "Modellliste konnte nicht aktualisiert werden: ${e.message}"
+                                    DebugLog.write(context, "GEMINI_MODELS_ERROR", modelStatus)
+                                } finally { modelLoading = false }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !modelLoading
+                ) { Text(if (modelLoading) "Modelle werden geladen …" else "Kostenlose Modelle aktualisieren") }
+                Text(modelStatus, color = Muted, fontSize = 10.sp)
+                Text("Es werden nur bekannte Gemini-Textmodelle aus der kostenlosen Tarifliste angeboten. Verfügbarkeit und Kontingente hängen von deinem Google-API-Key ab.", color = Muted, fontSize = 10.sp)
             }
         }
 
