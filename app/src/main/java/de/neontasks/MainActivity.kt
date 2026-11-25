@@ -249,8 +249,24 @@ private fun TasksScreen(
                                     textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None
                                 )
                                 Text(when (task.priority) { 3 -> "KRITISCH"; 2 -> "HOHE PRIORITÄT"; else -> "NORMAL" }, color = if (task.priority == 3) Purple else Muted, fontSize = 9.sp)
-                                if (task.source.isNotBlank() || !task.dueDate.isNullOrBlank()) {
-                                    Text(listOfNotNull(task.source.takeIf { it.isNotBlank() }, task.dueDate?.let { "Fällig: $it" }).joinToString(" · "), color = Muted, fontSize = 9.sp)
+                                val details = buildList {
+                                    add(task.category)
+                                    task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
+                                    if (task.effort != "unbekannt") add("Aufwand: ${task.effort}")
+                                    if (task.energyLevel != "unbekannt") add("Energie: ${task.energyLevel}")
+                                    when (task.location) {
+                                        "zuhause" -> add("Zuhause")
+                                        "unterwegs" -> add("Unterwegs")
+                                        "arbeitsplatz" -> add("Arbeitsplatz")
+                                        "online" -> add("Online")
+                                    }
+                                    task.doableFromHome?.let { add(if (it) "Von zuhause möglich" else "Nicht von zuhause") }
+                                    if (task.source.isNotBlank()) add(task.source)
+                                    task.dueDate?.let { add("Fällig: $it") }
+                                }
+                                Text(details.joinToString(" · "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                if (task.analysisReason.isNotBlank()) {
+                                    Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
                                 }
                             }
                             IconButton(onClick = { onDelete(task) }) {

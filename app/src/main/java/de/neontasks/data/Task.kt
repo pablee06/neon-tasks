@@ -13,5 +13,12 @@ data class Task(
     val createdAt: Long = System.currentTimeMillis(),
     val source: String = "",
     val dueDate: String? = null,
-    val sourceHash: String? = null
+    val sourceHash: String? = null,
+    val category: String = "Sonstiges",
+    val estimatedDurationMinutes: Int? = null,
+    val effort: String = "unbekannt",
+    val location: String = "unbekannt",
+    val doableFromHome: Boolean? = null,
+    val energyLevel: String = "unbekannt",
+    val analysisReason: String = ""
 )
