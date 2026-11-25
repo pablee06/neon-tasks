@@ -2,6 +2,8 @@ package de.neontasks
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,6 +42,9 @@ private val Muted = Color(0xFF9AA5B8)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4101)
+        }
         val dao = AppDatabase.get(this).taskDao()
         setContent {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
@@ -301,6 +306,15 @@ private fun SettingsScreen(
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("PERSÖNLICHE ERKENNUNG", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                var ownName by remember { mutableStateOf(context.getSharedPreferences("neon_ai_settings", 0).getString("own_name", "").orEmpty()) }
+                var ownEmail by remember { mutableStateOf(context.getSharedPreferences("neon_ai_settings", 0).getString("own_email", "").orEmpty()) }
+                OutlinedTextField(value = ownName, onValueChange = { ownName = it; context.getSharedPreferences("neon_ai_settings", 0).edit().putString("own_name", it).apply() }, label = { Text("Eigener Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = ownEmail, onValueChange = { ownEmail = it; context.getSharedPreferences("neon_ai_settings", 0).edit().putString("own_email", it).apply() }, label = { Text("Eigene E-Mail-Adresse") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                var threshold by remember { mutableFloatStateOf(context.getSharedPreferences("neon_ai_settings", 0).getInt("confidence_threshold", 85).toFloat()) }
+                Text("Automatische Übernahme ab ${threshold.toInt()} % KI-Konfidenz", color = Color.White, fontSize = 12.sp)
+                Slider(value = threshold, onValueChange = { threshold = it }, onValueChangeFinished = { context.getSharedPreferences("neon_ai_settings", 0).edit().putInt("confidence_threshold", threshold.toInt()).apply() }, valueRange = 60f..100f, steps = 39)
+                Text("Unterhalb der Schwelle wird nichts automatisch gespeichert. Unklare Gruppenfragen werden zur Sicherheit nicht übernommen. Gmail-Header, CC und BCC sind aus Benachrichtigungen nicht zuverlässig verfügbar.", color = Muted, fontSize = 10.sp)
                 Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
@@ -320,6 +334,7 @@ private fun SettingsScreen(
                 Text("Achtung: Wenn aktiviert, werden der vollständige Prompt mit Nachrichtentext und die rohe Gemini-Antwort lokal im Debugprotokoll gespeichert. Der API-Key wird niemals protokolliert. Protokolle bleiben auf diesem Gerät.", color = Color(0xFFFFC66D), fontSize = 10.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onRefreshLogs, modifier = Modifier.weight(1f)) { Text("Aktualisieren") }
+                    OutlinedButton(onClick = { onRefreshLogs(); val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "NEON TASKS Debug-Export").putExtra(Intent.EXTRA_TEXT, DebugLog.read(context).joinToString("\n")); context.startActivity(Intent.createChooser(share, "Debugprotokoll teilen")) }, modifier = Modifier.weight(1f)) { Text("Export") }
                     OutlinedButton(onClick = onClearLogs, modifier = Modifier.weight(1f)) { Text("Logs löschen") }
                 }
                 Text("${logs.size} Einträge · neueste Einträge unten", color = Muted, fontSize = 10.sp)

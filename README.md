@@ -19,3 +19,17 @@ Im GitHub-Repository den Workflow `Build NEON TASKS APK` ausführen. Das Artefak
 - Die App kann nur Nachrichtentexte analysieren, die in Android-Benachrichtigungen verfügbar sind.
 - Ein Debug-APK-Build ist nicht automatisch für die Veröffentlichung im Play Store geeignet.
 - Der API-Key ist lokal mit Android Keystore verschlüsselt. Für eine öffentliche Verteilung sollte ein Backend verwendet werden, damit kein persönlicher API-Key in einer APK liegt.
+
+## NEON TASKS – Nachrichtenverarbeitung (aktualisiert)
+
+- WhatsApp, SMS und Gmail werden ausschließlich über den Android-Benachrichtigungszugriff erkannt. Es werden nur die Textfelder ausgewertet, die die jeweilige App in ihrer Benachrichtigung bereitstellt.
+- Die Erkennung nutzt den eingestellten Namen und die E-Mail-Adresse sowie eine einstellbare Konfidenzschwelle. Unklare Fälle werden nicht automatisch als Aufgabe gespeichert.
+- Gmail-Header, echte Empfängerlisten, CC und BCC sind über den Notification Listener in der Regel nicht verfügbar. Diese Prüfung ist daher keine vollständige Gmail-Postfach-/Headeranalyse.
+- Nachrichten werden vor der Verarbeitung in Room gespeichert und über WorkManager verarbeitet. Temporäre HTTP-Fehler (429, 5xx), Timeouts und Netzwerkfehler werden erneut eingeplant; `Retry-After` wird soweit parsebar berücksichtigt. Es gibt höchstens fünf Versuche.
+- Aufgaben aus Nachrichten erhalten einen SHA-256-Deduplizierungsschlüssel. Wiederholte Verarbeitung erzeugt so keine zweite Aufgabe.
+- Bei erfolgreicher Speicherung wird eine Android-Benachrichtigung ausgelöst. Android 13+ benötigt dafür die Benachrichtigungsberechtigung.
+- Ausführliche Nachrichtentexte und rohe KI-Antworten werden standardmäßig nicht protokolliert. Die optionale ausführliche Protokollierung kann private Inhalte enthalten.
+
+## Build
+
+Das Projekt verwendet Android Gradle Plugin 8.7.3, Gradle 8.9 und Java 17. Ein APK-Build wurde in dieser Bearbeitungsumgebung nicht ausgeführt, da kein Android SDK und kein Gradle installiert waren. Der GitHub-Actions-Workflow kann den Debug-Build nach dem Push ausführen.

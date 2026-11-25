@@ -12,8 +12,11 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY priority DESC, createdAt DESC LIMIT 8")
     suspend fun widgetTasks(): List<Task>
 
-    @Insert
-    suspend fun insert(task: Task)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(task: Task): Long
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tasks WHERE sourceHash = :hash)")
+    suspend fun existsBySourceHash(hash: String): Boolean
 
     @Update
     suspend fun update(task: Task)

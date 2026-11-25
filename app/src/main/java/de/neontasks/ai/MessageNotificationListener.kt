@@ -35,10 +35,6 @@ class MessageNotificationListener : NotificationListenerService() {
             DebugLog.write(this, "NOTIFICATION_SKIP", "$source ist in den Einstellungen deaktiviert")
             return
         }
-        if (SecureKeyStore.read(this).isNullOrBlank()) {
-            DebugLog.write(this, "NOTIFICATION_SKIP", "Gemini API-Key fehlt. $source-Benachrichtigung nicht analysiert.")
-            return
-        }
         val extras = sbn.notification.extras ?: return
         val sender = extras.getCharSequence("android.title")?.toString()?.trim().orEmpty()
         val text = buildString {
@@ -57,18 +53,19 @@ class MessageNotificationListener : NotificationListenerService() {
         if (DebugLog.verboseEnabled(this)) DebugLog.write(this, "NOTIFICATION_CONTENT", "Absender=$sender | Nachricht=$text")
         val content = "$source|$sender|$text"
         val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
-        val seen = getSharedPreferences("neon_ai_seen", MODE_PRIVATE)
-        if (seen.getBoolean(digest, false)) {
-            DebugLog.write(this, "DUPLICATE", "$source-Benachrichtigung bereits verarbeitet")
-            return
-        }
-        seen.edit().putBoolean(digest, true).apply()
-        if (seen.all.size > 500) seen.edit().clear().apply()
+        val traceId = digest.take(24)
         scope.launch {
             try {
-                GeminiTaskAnalyzer.analyzeAndSave(applicationContext, source, sender, text)
+                val dao = de.neontasks.data.AppDatabase.get(applicationContext).pendingMessageDao()
+                val inserted = dao.insert(de.neontasks.data.PendingMessage(traceId, source, sender, text))
+                if (inserted == -1L) {
+                    DebugLog.write(applicationContext, "DUPLICATE", "TRACE_ID=$traceId | Nachricht bereits in Warteschlange")
+                } else {
+                    DebugLog.write(applicationContext, "NOTIFICATION_RECEIVED", "TRACE_ID=$traceId | $source | Absender=${sender.ifBlank { "unbekannt" }}")
+                    MessageQueue.enqueue(applicationContext, traceId)
+                }
             } catch (e: Exception) {
-                DebugLog.write(applicationContext, "ANALYSE_EXCEPTION", "${e.javaClass.simpleName}: ${e.message}\n${e.stackTraceToString()}")
+                DebugLog.write(applicationContext, "DATABASE_ERROR", "TRACE_ID=$traceId | Queue konnte nicht gespeichert werden: ${e.message}\n${e.stackTraceToString()}")
             }
         }
     }
