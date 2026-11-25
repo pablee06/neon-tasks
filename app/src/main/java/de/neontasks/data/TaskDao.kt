@@ -9,7 +9,7 @@ interface TaskDao {
     fun observeAll(): Flow<List<Task>>
 
     // The home-screen widget only displays tasks that are still open.
-    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY priority DESC, createdAt DESC LIMIT 3")
+    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY priority DESC, createdAt DESC LIMIT 8")
     suspend fun widgetTasks(): List<Task>
 
     @Insert

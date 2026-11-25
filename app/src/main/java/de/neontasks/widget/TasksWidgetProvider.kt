@@ -20,13 +20,31 @@ class TasksWidgetProvider : AppWidgetProvider() {
         refresh(context)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        refresh(context)
+    }
+
     companion object {
-        private const val MAX_WIDGET_TASKS = 3
         private val TASK_VIEW_IDS = intArrayOf(
-            R.id.widget_task_1,
-            R.id.widget_task_2,
-            R.id.widget_task_3
+            R.id.widget_task_1, R.id.widget_task_2,
+            R.id.widget_task_3, R.id.widget_task_4,
+            R.id.widget_task_5, R.id.widget_task_6,
+            R.id.widget_task_7, R.id.widget_task_8
         )
+
+        // The launcher reports the available widget size in dp.
+        // More vertical space means more tasks can be shown.
+        private fun taskLimitForHeight(heightDp: Int): Int = when {
+            heightDp <= 110 -> 2
+            heightDp <= 150 -> 4
+            heightDp <= 210 -> 6
+            else -> 8
+        }
 
         fun refresh(context: Context) {
             val appContext = context.applicationContext
@@ -37,21 +55,23 @@ class TasksWidgetProvider : AppWidgetProvider() {
                 val widgetIds = manager.getAppWidgetIds(component)
 
                 widgetIds.forEach { widgetId ->
+                    val options = manager.getAppWidgetOptions(widgetId)
+                    val heightDp = options.getInt(
+                        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150
+                    )
+                    val limit = taskLimitForHeight(heightDp)
+                    val visibleTasks = tasks.take(limit)
                     val views = RemoteViews(appContext.packageName, R.layout.widget_tasks)
 
-                    // Tapping anywhere on the widget opens the app.
                     val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     }
                     val openAppPendingIntent = PendingIntent.getActivity(
-                        appContext,
-                        0,
-                        openAppIntent,
+                        appContext, 0, openAppIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
 
-                    val visibleTasks = tasks.take(MAX_WIDGET_TASKS)
                     TASK_VIEW_IDS.forEachIndexed { index, viewId ->
                         if (index < visibleTasks.size) {
                             val task = visibleTasks[index]
@@ -72,11 +92,12 @@ class TasksWidgetProvider : AppWidgetProvider() {
                         R.id.widget_empty,
                         if (visibleTasks.isEmpty()) View.VISIBLE else View.GONE
                     )
-                    views.setTextViewText(
-                        R.id.widget_count,
-                        if (visibleTasks.isEmpty()) "" else "DEINE OFFENEN AUFGABEN"
-                    )
-
+                    val header = if (tasks.isEmpty()) {
+                        ""
+                    } else {
+                        "OFFENE AUFGABEN  •  ${visibleTasks.size}/${tasks.size}"
+                    }
+                    views.setTextViewText(R.id.widget_count, header)
                     manager.updateAppWidget(widgetId, views)
                 }
             }

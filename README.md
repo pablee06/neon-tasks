@@ -41,3 +41,15 @@ Enthalten: Aufgaben erstellen/löschen/abhaken, Prioritäten, Tagesfortschritt, 
 Noch nicht enthalten: Erinnerungen, Fälligkeitstermine, Kategorien und Aufgabenbearbeitung.
 
 Hinweis: Das Projekt muss beim ersten Cloud-Build kompiliert und getestet werden. Ein erfolgreicher Build wurde hier nicht vorweggenommen.
+
+## NEON AI (Gemini + Nachrichten-Benachrichtigungen)
+
+- In NEON TASKS den Gemini API-Key in der NEON-AI-Karte eintragen und speichern.
+- Danach „Android-Benachrichtigungszugriff aktivieren“ öffnen und NEON TASKS erlauben.
+- Gmail, WhatsApp und SMS lassen sich einzeln aktivieren/deaktivieren.
+- Die App analysiert sichtbare Benachrichtigungstexte mit `gemini-3.1-flash-lite` und speichert nur erkannte konkrete Aufgaben in Room.
+- Erkannte Aufgaben bekommen Quelle, Priorität und ein nur dann gesetztes Fälligkeitsdatum, wenn die Nachricht eine eindeutige Frist enthält.
+
+**Datenschutz / Schlüssel:** Der API-Key wird mit Android Keystore verschlüsselt auf dem Gerät abgelegt. Da die App Gemini direkt aufruft, ist der Schlüssel bei einer technisch versierten Analyse des laufenden Geräts dennoch nicht so gut geschützt wie hinter einem eigenen Backend. Für eine öffentliche Play-Store-Version sollte ein Backend verwendet werden. Nachrichtentexte werden zur Analyse an Google Gemini übertragen; der kostenlose Tarif kann zur Produktverbesserung verwendet werden. Keine vertraulichen Inhalte damit verarbeiten.
+
+**Einschränkungen:** Es werden nur Inhalte analysiert, die Android in einer Benachrichtigung bereitstellt. Keine vollständigen Chatverläufe oder Postfächer. Manche SMS-/Messenger-Apps verwenden andere Paketnamen oder blenden Nachrichtenvorschauen aus. Die Benachrichtigungsberechtigung muss der Nutzer manuell in Android aktivieren.

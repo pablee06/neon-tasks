@@ -9,5 +9,7 @@ data class Task(
     val title: String,
     val done: Boolean = false,
     val priority: Int = 1,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val source: String = "",
+    val dueDate: String? = null
 )

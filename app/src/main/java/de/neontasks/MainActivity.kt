@@ -1,6 +1,10 @@
 package de.neontasks
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import de.neontasks.ai.SecureKeyStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -39,6 +43,11 @@ class MainActivity : ComponentActivity() {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             var input by remember { mutableStateOf("") }
             var priority by remember { mutableIntStateOf(1) }
+            var geminiKey by remember { mutableStateOf(SecureKeyStore.read(this@MainActivity).orEmpty()) }
+            var keySaved by remember { mutableStateOf(false) }
+            var gmailEnabled by remember { mutableStateOf(getSharedPreferences("neon_ai_settings", MODE_PRIVATE).getBoolean("enabled_Gmail", true)) }
+            var whatsappEnabled by remember { mutableStateOf(getSharedPreferences("neon_ai_settings", MODE_PRIVATE).getBoolean("enabled_WhatsApp", true)) }
+            var smsEnabled by remember { mutableStateOf(getSharedPreferences("neon_ai_settings", MODE_PRIVATE).getBoolean("enabled_SMS", true)) }
             val scope = rememberCoroutineScope()
 
             MaterialTheme(colorScheme = darkColorScheme(
@@ -49,8 +58,52 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().padding(20.dp)) {
                         Text("NEON TASKS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Black)
                         Text("// PERSONAL TASK SYSTEM", color = Muted, fontSize = 11.sp)
-                        Spacer(Modifier.height(22.dp))
+                        Spacer(Modifier.height(16.dp))
 
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("NEON AI  //  NACHRICHTEN-ASSISTENT", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Gemini API-Key", color = Muted, fontSize = 11.sp)
+                                OutlinedTextField(
+                                    value = geminiKey,
+                                    onValueChange = { geminiKey = it; keySaved = false },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    placeholder = { Text("Gemini API-Key einfügen") },
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
+                                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                        cursorColor = Cyan
+                                    )
+                                )
+                                Button(onClick = {
+                                    SecureKeyStore.save(this@MainActivity, geminiKey.trim())
+                                    keySaved = true
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (keySaved) "API-Key gespeichert" else "API-Key verschlüsselt speichern")
+                                }
+                                Text("Nachrichtenquellen", color = Muted, fontSize = 11.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = gmailEnabled, onCheckedChange = { gmailEnabled = it; getSharedPreferences("neon_ai_settings", MODE_PRIVATE).edit().putBoolean("enabled_Gmail", it).apply() })
+                                    Text("Gmail", color = Color.White, modifier = Modifier.weight(1f))
+                                    Checkbox(checked = whatsappEnabled, onCheckedChange = { whatsappEnabled = it; getSharedPreferences("neon_ai_settings", MODE_PRIVATE).edit().putBoolean("enabled_WhatsApp", it).apply() })
+                                    Text("WhatsApp", color = Color.White)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = smsEnabled, onCheckedChange = { smsEnabled = it; getSharedPreferences("neon_ai_settings", MODE_PRIVATE).edit().putBoolean("enabled_SMS", it).apply() })
+                                    Text("SMS", color = Color.White)
+                                }
+                                OutlinedButton(onClick = {
+                                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Android-Benachrichtigungszugriff aktivieren")
+                                }
+                                Text("Die KI sendet den Inhalt passender Benachrichtigungen an Google Gemini. Nur aktivieren, wenn du damit einverstanden bist.", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+
+                        Spacer(Modifier.height(18.dp))
                         val done = tasks.count { it.done }
                         val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
                         Card(colors = CardDefaults.cardColors(containerColor = Panel),
@@ -140,6 +193,9 @@ class MainActivity : ComponentActivity() {
                                                     2 -> "HOHE PRIORITÄT"
                                                     else -> "NORMAL"
                                                 }, color = if (task.priority == 3) Purple else Muted, fontSize = 9.sp)
+                                                if (task.source.isNotBlank() || !task.dueDate.isNullOrBlank()) {
+                                                    Text(listOfNotNull(task.source.takeIf { it.isNotBlank() }, task.dueDate?.let { "Fällig: $it" }).joinToString(" · "), color = Muted, fontSize = 9.sp)
+                                                }
                                             }
                                             IconButton(onClick = {
                                                 scope.launch {
