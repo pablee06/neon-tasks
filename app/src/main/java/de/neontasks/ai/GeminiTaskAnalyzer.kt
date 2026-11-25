@@ -21,7 +21,7 @@ sealed class AnalysisOutcome {
 }
 
 object GeminiTaskAnalyzer {
-    private const val MODEL = "gemini-3.8-flash"
+   private const val MODEL = "gemini-3.5-flash-lite"
 
     suspend fun analyzeAndSave(context: Context, source: String, sender: String, message: String, traceId: String): AnalysisOutcome {
         DebugLog.write(context, "ANALYSE", "TRACE_ID=$traceId | Quelle=$source | Absender=${sender.ifBlank { "unbekannt" }} | Zeichen=${message.length}")
