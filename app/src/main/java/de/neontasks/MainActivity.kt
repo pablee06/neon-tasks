@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -72,28 +69,13 @@ class MainActivity : ComponentActivity() {
                 surface = Panel, onBackground = Color.White, onSurface = Color.White
             )) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Background) {
-                    Column(
-                        Modifier.fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(Color(0xFF101729), Background, Color(0xFF080A10))))
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(42.dp).background(
-                                    Brush.linearGradient(listOf(Cyan.copy(alpha = 0.22f), Purple.copy(alpha = 0.22f))),
-                                    RoundedCornerShape(14.dp)
-                                ), contentAlignment = Alignment.Center
-                            ) {
-                                Text("✓", color = Cyan, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Column {
-                                Text("NEON TASKS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, letterSpacing = 1.4.sp)
-                                Text("PERSONAL TASK SYSTEM", color = Cyan.copy(alpha = 0.78f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                            }
-                        }
-                        Spacer(Modifier.height(17.dp))
-                        TabRow(selectedTabIndex = selectedTab, containerColor = Color(0xCC151D2D), contentColor = Cyan) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text("NYXO", color = Cyan, fontSize = 29.sp, fontWeight = FontWeight.Black,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            letterSpacing = 3.sp)
+                        Text("// PERSONAL TASK SYSTEM", color = Muted, fontSize = 11.sp)
+                        Spacer(Modifier.height(12.dp))
+                        TabRow(selectedTabIndex = selectedTab, containerColor = Panel, contentColor = Cyan) {
                             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Aufgaben") })
                             Tab(selected = selectedTab == 1, onClick = {
                                 selectedTab = 1
@@ -201,10 +183,10 @@ private fun TasksScreen(
     val done = tasks.count { it.done }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     Column(Modifier.fillMaxSize()) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xE8172031)), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = 0.16f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("FORTSCHRITT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    Text("FORTSCHRITT", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     Text("$done / ${tasks.size}", color = Cyan, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(8.dp))
@@ -212,9 +194,9 @@ private fun TasksScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xE8172031)), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Purple.copy(alpha = 0.18f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("NEUE AUFGABE", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, fontFamily = FontFamily.Monospace)
+                Text("NEUE AUFGABE", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -243,7 +225,7 @@ private fun TasksScreen(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("DEINE AUFGABEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+            Text("DEINE AUFGABEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${tasks.count { !it.done }} offen · $done erledigt", color = Muted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(8.dp))
@@ -256,7 +238,7 @@ private fun TasksScreen(
             // it in an unbounded Column, which could break scrolling/touch interaction.
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xE8172031)), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.055f))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = task.done,
@@ -267,8 +249,8 @@ private fun TasksScreen(
                                 Text(
                                     task.title,
                                     color = if (task.done) Muted else Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
                                     textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None
                                 )
                                 Text(when (task.priority) { 3 -> "KRITISCH"; 2 -> "HOHE PRIORITÄT"; else -> "NORMAL" }, color = if (task.priority == 3) Purple else Muted, fontSize = 9.sp)
@@ -332,7 +314,7 @@ private fun SettingsScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("NEON AI  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontFamily = FontFamily.Monospace)
+                Text("NEON AI  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Gemini API-Key", color = Muted, fontSize = 11.sp)
                 OutlinedTextField(
                     value = geminiKey,
@@ -348,7 +330,7 @@ private fun SettingsScreen(
                 }
                 Text("Der API-Key wird nicht in Debuglogs geschrieben. Für eine veröffentlichte App sollte die Gemini-Anfrage über ein eigenes Backend laufen.", color = Muted, fontSize = 10.sp)
                 HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-                Text("GEMINI-MODELL", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontFamily = FontFamily.Monospace)
+                Text("GEMINI-MODELL", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Box {
                     OutlinedButton(onClick = { modelMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedModel, modifier = Modifier.weight(1f))
@@ -402,7 +384,7 @@ private fun SettingsScreen(
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PERSÖNLICHE ERKENNUNG", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontFamily = FontFamily.Monospace)
+                Text("PERSÖNLICHE ERKENNUNG", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 var ownName by remember { mutableStateOf(context.getSharedPreferences("neon_ai_settings", 0).getString("own_name", "").orEmpty()) }
                 var ownEmail by remember { mutableStateOf(context.getSharedPreferences("neon_ai_settings", 0).getString("own_email", "").orEmpty()) }
                 OutlinedTextField(value = ownName, onValueChange = { ownName = it; context.getSharedPreferences("neon_ai_settings", 0).edit().putString("own_name", it).apply() }, label = { Text("Eigener Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -411,7 +393,7 @@ private fun SettingsScreen(
                 Text("Automatische Übernahme ab ${threshold.toInt()} % KI-Konfidenz", color = Color.White, fontSize = 12.sp)
                 Slider(value = threshold, onValueChange = { threshold = it }, onValueChangeFinished = { context.getSharedPreferences("neon_ai_settings", 0).edit().putInt("confidence_threshold", threshold.toInt()).apply() }, valueRange = 60f..100f, steps = 39)
                 Text("Unterhalb der Schwelle wird nichts automatisch gespeichert. Unklare Gruppenfragen werden zur Sicherheit nicht übernommen. Gmail-Header, CC und BCC sind aus Benachrichtigungen nicht zuverlässig verfügbar.", color = Muted, fontSize = 10.sp)
-                Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontFamily = FontFamily.Monospace)
+                Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
                 SettingSwitch("SMS", smsEnabled, onSmsChange)
@@ -424,7 +406,7 @@ private fun SettingsScreen(
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DEBUG-PROTOKOLL", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontFamily = FontFamily.Monospace)
+                Text("DEBUG-PROTOKOLL", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. Tippe sie an, um Nachrichtentext, Gemini-Anfrage, Serverantwort, HTTP-Status, erkannte Aufgaben und Fehlerdetails zu sehen.", color = Muted, fontSize = 10.sp)
                 SettingSwitch("Ausführliche Nachrichteninhalte protokollieren", verboseLogs, onVerboseLogsChange)
                 Text("Der Nachrichtentext wird in der aufklappbaren Historie lokal auf diesem Gerät gespeichert. Wenn ausführliche Logs aktiviert sind, werden zusätzlich der vollständige Anfrage-Prompt und die geparste Gemini-Antwort protokolliert. Die rohe Serverantwort und HTTP-Fehlerdetails werden zur Fehlersuche ebenfalls gespeichert. Der API-Key wird niemals protokolliert. Teile einen Debug-Export nur, wenn du die enthaltenen Nachrichteninhalte weitergeben möchtest.", color = Color(0xFFFFC66D), fontSize = 10.sp)

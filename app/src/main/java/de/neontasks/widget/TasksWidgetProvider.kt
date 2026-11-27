@@ -95,7 +95,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
                     val header = if (tasks.isEmpty()) {
                         ""
                     } else {
-                        "OFFENE AUFGABEN  •  ${visibleTasks.size}/${tasks.size}"
+                        "OPEN TASKS  •  ${visibleTasks.size}/${tasks.size}"
                     }
                     views.setTextViewText(R.id.widget_count, header)
                     manager.updateAppWidget(widgetId, views)

@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -12,101 +13,33 @@
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="NEON TASKS  //  TODAY"
-        android:textColor="#35E5FF"
+        android:text="NYXO  /  TODAY"
+        android:textColor="#42DFFF"
         android:textStyle="bold"
-        android:textSize="14sp"
+        android:fontFamily="sans-serif-condensed"
+        android:letterSpacing="0.12"
+        android:textSize="15sp"
         android:paddingBottom="2dp" />
 
     <TextView
         android:id="@+id/widget_count"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#9AA5B8"
+        android:textColor="#A6AFC4"
+        android:textStyle="bold"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.06"
         android:textSize="10sp"
-        android:paddingBottom="3dp" />
+        android:paddingBottom="4dp" />
 
-    <TextView
-        android:id="@+id/widget_task_1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_5"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_6"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_7"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />\n    <TextView
-        android:id="@+id/widget_task_8"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#F3F5FA"
-        android:textSize="12sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:visibility="gone" />
+    <TextView android:id="@+id/widget_task_1" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_2" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_3" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_4" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_5" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_6" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_7" style="@style/NYXOWidgetTask" />
+    <TextView android:id="@+id/widget_task_8" style="@style/NYXOWidgetTask" />
 
     <TextView
         android:id="@+id/widget_empty"
@@ -114,6 +47,7 @@
         android:layout_height="wrap_content"
         android:text="Keine offenen Aufgaben"
         android:textColor="#A8B0C2"
+        android:fontFamily="sans-serif"
         android:textSize="12sp"
         android:paddingTop="6dp"
         android:visibility="visible" />
