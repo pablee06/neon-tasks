@@ -61,8 +61,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
-            var calendarPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) }
-            val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> calendarPermission = granted }
+            var calendarPermission by remember { mutableStateOf(
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            ) }
+            val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+                calendarPermission = result[Manifest.permission.READ_CALENDAR] == true && result[Manifest.permission.WRITE_CALENDAR] == true
+            }
             var selectedTab by remember { mutableIntStateOf(0) }
             var input by remember { mutableStateOf("") }
             var geminiKey by remember { mutableStateOf(SecureKeyStore.read(this@MainActivity).orEmpty()) }
@@ -146,7 +151,7 @@ class MainActivity : ComponentActivity() {
                                 context = this@MainActivity,
                                 tasks = tasks,
                                 hasPermission = calendarPermission,
-                                onRequestPermission = { calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) }
+                                onRequestPermission = { calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
                             )
                         } else {
                             SettingsScreen(
