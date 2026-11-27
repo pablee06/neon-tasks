@@ -7,10 +7,12 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Task::class, PendingMessage::class], version = 6, exportSchema = false)
+@Database(entities = [Task::class, PendingMessage::class, ConversationMemory::class, AutomationRule::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun pendingMessageDao(): PendingMessageDao
+    abstract fun conversationMemoryDao(): ConversationMemoryDao
+    abstract fun automationRuleDao(): AutomationRuleDao
 
     companion object {
         private val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -42,6 +44,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE tasks ADD COLUMN dependsOnTaskIds TEXT NOT NULL DEFAULT ''")
+                database.execSQL("ALTER TABLE tasks ADD COLUMN lastReminderAt INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE tasks ADD COLUMN remindersEnabled INTEGER NOT NULL DEFAULT 1")
+                database.execSQL("CREATE TABLE IF NOT EXISTS conversation_memory (source TEXT NOT NULL, sender TEXT NOT NULL, recentMessages TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(source, sender))")
+                database.execSQL("CREATE TABLE IF NOT EXISTS automation_rules (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, phrase TEXT NOT NULL, action TEXT NOT NULL, enabled INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+            }
+        }
+
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE tasks ADD COLUMN source TEXT NOT NULL DEFAULT ''")
@@ -56,7 +68,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "neon_tasks.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
     }
 }

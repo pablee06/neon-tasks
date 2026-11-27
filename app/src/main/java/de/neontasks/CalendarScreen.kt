@@ -1,0 +1,100 @@
+package de.neontasks
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import de.neontasks.data.Task
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class DeviceCalendarEvent(val id: Long, val title: String, val begin: Long, val end: Long, val location: String)
+private data class ScheduleRow(val time: Long, val title: String, val detail: String, val isTask: Boolean)
+
+@Composable
+fun CalendarScreen(context: Context, tasks: List<Task>, hasPermission: Boolean, onRequestPermission: () -> Unit) {
+    var events by remember { mutableStateOf<List<DeviceCalendarEvent>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(hasPermission) {
+        if (hasPermission) {
+            loading = true
+            error = ""
+            try { events = withContext(Dispatchers.IO) { readUpcomingEvents(context) } }
+            catch (e: Exception) { error = "Kalender konnte nicht gelesen werden: ${e.message}" }
+            loading = false
+        } else events = emptyList()
+    }
+    val formatter = remember { SimpleDateFormat("EEE, dd.MM. · HH:mm", Locale.GERMANY) }
+    val rows = remember(tasks, events) {
+        val taskRows = tasks.mapNotNull { task ->
+            if (task.done) null else task.dueDate?.takeIf { it.isNotBlank() }?.let { due ->
+                try { ScheduleRow(java.time.LocalDate.parse(due).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), task.title, "Aufgabe · ${task.category}", true) } catch (_: Exception) { null }
+            }
+        }
+        (taskRows + events.map { ScheduleRow(it.begin, it.title, if (it.location.isBlank()) "Kalendertermin" else "Kalender · ${it.location}", false) }).sortedBy { it.time }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("KALENDER & PLANUNG", color = Color(0xFF35E5FF), fontSize = 12.sp)
+        Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF9AA5B8), fontSize = 11.sp)
+        if (!hasPermission) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141824)), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Kalender noch nicht verbunden", color = Color.White)
+                    Text("NYXO liest deine vorhandenen Kalendertermine. Es werden keine Termine erstellt, verändert oder gelöscht.", color = Color(0xFF9AA5B8), fontSize = 11.sp)
+                    Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) { Text("Android-Kalender verbinden") }
+                }
+            }
+        } else if (loading) Text("Kalender wird geladen …", color = Color(0xFF9AA5B8))
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8585), fontSize = 11.sp)
+        if (hasPermission && !loading && rows.isEmpty()) Text("In den nächsten 30 Tagen wurden keine Termine oder datierten Aufgaben gefunden.", color = Color(0xFF9AA5B8), fontSize = 12.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+            items(rows) { row ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141824)), shape = RoundedCornerShape(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (row.isTask) "◆" else "◷", color = if (row.isTask) Color(0xFF35E5FF) else Color(0xFFB45CFF))
+                        Column(Modifier.weight(1f)) {
+                            Text(row.title, color = Color.White, fontSize = 13.sp)
+                            Text(row.detail, color = Color(0xFF9AA5B8), fontSize = 10.sp)
+                            Text(formatter.format(Date(row.time)), color = Color(0xFF35E5FF), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun readUpcomingEvents(context: Context): List<DeviceCalendarEvent> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
+    val begin = System.currentTimeMillis()
+    val end = begin + 30L * 24L * 60L * 60L * 1000L
+    val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(begin.toString()).appendPath(end.toString()).build()
+    val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION)
+    val result = mutableListOf<DeviceCalendarEvent>()
+    context.contentResolver.query(uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { cursor ->
+        val idIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
+        val titleIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+        val beginIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+        val endIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
+        val locationIndex = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
+        while (cursor.moveToNext()) {
+            result.add(DeviceCalendarEvent(cursor.getLong(idIndex), cursor.getString(titleIndex).orEmpty(), cursor.getLong(beginIndex), cursor.getLong(endIndex), if (locationIndex >= 0) cursor.getString(locationIndex).orEmpty() else ""))
+        }
+    }
+    return result
+}

@@ -1,12 +1,15 @@
 package de.neontasks
 
 import android.content.Intent
+import android.Manifest
 import android.os.Bundle
 import android.os.Build
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +36,9 @@ import de.neontasks.ai.GeminiTaskAnalyzer
 import de.neontasks.ai.SecureKeyStore
 import de.neontasks.data.AppDatabase
 import de.neontasks.data.Task
+import de.neontasks.data.AutomationRule
+import de.neontasks.ai.ReminderWorker
+import androidx.core.content.ContextCompat
 import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 
@@ -48,9 +54,15 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4101)
         }
-        val dao = AppDatabase.get(this).taskDao()
+        val reminderPrefs = getSharedPreferences("neon_ai_settings", MODE_PRIVATE)
+        if (reminderPrefs.getBoolean("smart_reminders_enabled", true)) ReminderWorker.schedule(this) else ReminderWorker.cancel(this)
+        val database = AppDatabase.get(this)
+        val dao = database.taskDao()
         setContent {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
+            val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
+            var calendarPermission by remember { mutableStateOf(ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) }
+            val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> calendarPermission = granted }
             var selectedTab by remember { mutableIntStateOf(0) }
             var input by remember { mutableStateOf("") }
             var geminiKey by remember { mutableStateOf(SecureKeyStore.read(this@MainActivity).orEmpty()) }
@@ -59,6 +71,7 @@ class MainActivity : ComponentActivity() {
             var gmailEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_Gmail", true)) }
             var whatsappEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_WhatsApp", true)) }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
+            var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
             var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
@@ -76,8 +89,9 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(12.dp))
                         TabRow(selectedTabIndex = selectedTab, containerColor = Panel, contentColor = Cyan) {
                             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Aufgaben") })
-                            Tab(selected = selectedTab == 1, onClick = {
-                                selectedTab = 1
+                            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Kalender") })
+                            Tab(selected = selectedTab == 2, onClick = {
+                                selectedTab = 2
                                 logs = DebugLog.readMessages(this@MainActivity)
                             }, text = { Text("Einstellungen") })
                         }
@@ -126,9 +140,22 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             )
+                        } else if (selectedTab == 1) {
+                            CalendarScreen(
+                                context = this@MainActivity,
+                                tasks = tasks,
+                                hasPermission = calendarPermission,
+                                onRequestPermission = { calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) }
+                            )
                         } else {
                             SettingsScreen(
                                 context = this@MainActivity,
+                                rules = rules,
+                                onAddRule = { phrase, action -> scope.launch { database.automationRuleDao().insert(AutomationRule(phrase = phrase, action = action)); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_ADDED", "Phrase=$phrase | Aktion=$action") } },
+                                onDeleteRule = { rule -> scope.launch { database.automationRuleDao().delete(rule); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_DELETED", "Regel=${rule.id}") } },
+                                remindersEnabled = remindersEnabled,
+                                onRemindersChange = { enabled -> remindersEnabled = enabled; prefs.edit().putBoolean("smart_reminders_enabled", enabled).apply(); if (enabled) ReminderWorker.schedule(this@MainActivity) else ReminderWorker.cancel(this@MainActivity) },
+                                onClearMemory = { scope.launch { database.conversationMemoryDao().clearAll(); DebugLog.write(this@MainActivity, "CONVERSATION_MEMORY_CLEARED", "Gesprächsgedächtnis manuell gelöscht") } },
                                 geminiKey = geminiKey,
                                 onKeyChange = { geminiKey = it; keySaved = false },
                                 keySaved = keySaved,
@@ -176,6 +203,7 @@ private fun TasksScreen(
     onDelete: (Task) -> Unit
 ) {
     val done = tasks.count { it.done }
+    val taskById = tasks.associateBy { it.id }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     Column(Modifier.fillMaxSize()) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
@@ -227,12 +255,15 @@ private fun TasksScreen(
             // it in an unbounded Column, which could break scrolling/touch interaction.
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tasks, key = { it.id }) { task ->
+                    val dependencies = task.dependsOnTaskIds.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { taskById[it] }
+                    val blocked = !task.done && dependencies.any { !it.done }
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = task.done,
                                 onCheckedChange = { checked -> onToggle(task, checked) },
-                                colors = CheckboxDefaults.colors(checkedColor = Cyan, uncheckedColor = Muted)
+                                enabled = !blocked,
+                                colors = CheckboxDefaults.colors(checkedColor = Cyan, uncheckedColor = Muted, disabledUncheckedColor = Muted.copy(alpha = 0.4f))
                             )
                             Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
                                 Text(
@@ -258,6 +289,9 @@ private fun TasksScreen(
                                     task.dueDate?.let { add("Fällig: $it") }
                                 }
                                 Text(details.joinToString(" · "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                                if (dependencies.isNotEmpty()) {
+                                    Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)
+                                }
                                 if (task.analysisReason.isNotBlank()) {
                                     Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
                                 }
@@ -276,6 +310,12 @@ private fun TasksScreen(
 @Composable
 private fun SettingsScreen(
     context: ComponentActivity,
+    rules: List<AutomationRule>,
+    onAddRule: (String, String) -> Unit,
+    onDeleteRule: (AutomationRule) -> Unit,
+    remindersEnabled: Boolean,
+    onRemindersChange: (Boolean) -> Unit,
+    onClearMemory: () -> Unit,
     geminiKey: String,
     onKeyChange: (String) -> Unit,
     keySaved: Boolean,
@@ -454,6 +494,59 @@ private fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("INTELLIGENTE ERINNERUNGEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                SettingSwitch("Überfällige und lange offene Aufgaben erinnern", remindersEnabled, onRemindersChange)
+                Text("NYXO prüft etwa alle 12 Stunden. Erinnerungen kommen bei Fälligkeit oder wenn eine Aufgabe mindestens 3 Tage offen ist. Dieselbe Aufgabe wird frühestens nach 20 Stunden erneut gemeldet.", color = Muted, fontSize = 10.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            var phrase by remember { mutableStateOf("") }
+            var action by remember { mutableStateOf("REVIEW") }
+            var actionMenu by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("AUTOMATISCHE REGELN", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Wenn eine Nachricht die Phrase enthält, wird sie ignoriert oder immer zur Bestätigung vorgelegt.", color = Muted, fontSize = 10.sp)
+                OutlinedTextField(value = phrase, onValueChange = { phrase = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nachricht enthält …") })
+                Box {
+                    OutlinedButton(onClick = { actionMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (action == "IGNORE") "Ignorieren" else "Nur mit Bestätigung", modifier = Modifier.weight(1f)); Text("⌄") }
+                    DropdownMenu(expanded = actionMenu, onDismissRequest = { actionMenu = false }) {
+                        DropdownMenuItem(text = { Text("Ignorieren") }, onClick = { action = "IGNORE"; actionMenu = false })
+                        DropdownMenuItem(text = { Text("Nur mit Bestätigung") }, onClick = { action = "REVIEW"; actionMenu = false })
+                    }
+                }
+                Button(onClick = { onAddRule(phrase.trim(), action); phrase = "" }, enabled = phrase.trim().length >= 2, modifier = Modifier.fillMaxWidth()) { Text("Regel hinzufügen") }
+                if (rules.isEmpty()) Text("Noch keine Regeln angelegt.", color = Muted, fontSize = 10.sp)
+                rules.forEach { rule ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wenn Nachricht enthält: ${rule.phrase}", color = Color.White, fontSize = 11.sp)
+                            Text(if (rule.action == "IGNORE") "Aktion: Ignorieren" else "Aktion: Bestätigung erforderlich", color = Muted, fontSize = 10.sp)
+                        }
+                        IconButton(onClick = { onDeleteRule(rule) }) { Icon(Icons.Default.Delete, contentDescription = "Regel löschen", tint = Muted) }
+                    }
+                    HorizontalDivider(color = Muted.copy(alpha = 0.2f))
+                }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("KI-GEDÄCHTNIS", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("NYXO speichert die letzten Nachrichten je Absender und Quelle lokal, damit Folge-Nachrichten besser verstanden werden. Der Gesprächskontext wird zusammen mit der aktuellen Nachricht an Gemini gesendet.", color = Muted, fontSize = 10.sp)
+                OutlinedButton(onClick = onClearMemory, modifier = Modifier.fillMaxWidth()) { Text("Gespeicherten Gesprächskontext löschen") }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("APP-INFORMATIONEN", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("NYXO Version ${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Build ${BuildConfig.VERSION_CODE} · Paket de.neontasks", color = Muted, fontSize = 10.sp)
             }
         }
         Spacer(Modifier.height(12.dp))

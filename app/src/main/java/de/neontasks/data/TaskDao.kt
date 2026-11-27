@@ -32,4 +32,10 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): Task?
+
+    @Query("SELECT * FROM tasks WHERE done = 0 AND remindersEnabled = 1 AND lastReminderAt < :before")
+    suspend fun tasksForReminder(before: Long): List<Task>
+
+    @Query("UPDATE tasks SET lastReminderAt = :at WHERE id = :id")
+    suspend fun markReminded(id: Long, at: Long)
 }
