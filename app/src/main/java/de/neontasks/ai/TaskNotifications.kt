@@ -5,31 +5,105 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import org.json.JSONObject
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import de.neontasks.MainActivity
+import de.neontasks.R
+import org.json.JSONObject
 
+/** Central styling for all notifications created by NYXO. */
 object TaskNotifications {
-    private const val CHANNEL = "neon_new_tasks"
-    fun show(context: Context, taskId: Long, title: String, source: String, sender: String) {
+    // A new channel ID is intentional: Android keeps the settings of an existing channel,
+    // including its old importance and sound settings, even after an app update.
+    private const val CHANNEL = "nyxo_notifications_v2"
+    private const val CHANNEL_NAME = "NYXO Benachrichtigungen"
+    private const val NYXO_CYAN = 0xFF12CFFF.toInt()
+
+    private fun ensureChannel(context: Context): NotificationManager {
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Neue Aufgaben", NotificationManager.IMPORTANCE_DEFAULT))
-        val intent = Intent(context, MainActivity::class.java).putExtra("task_id", taskId).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pending = PendingIntent.getActivity(context, taskId.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Neue Aufgabe hinzugefügt").setContentText(title).setStyle(NotificationCompat.BigTextStyle().bigText("$title\nQuelle: $source${if (sender.isNotBlank()) " · Absender: $sender" else ""}")).setContentIntent(pending).setAutoCancel(true).build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Neue Aufgaben, Rückfragen und Hinweise von NYXO"
+                enableLights(true)
+                lightColor = NYXO_CYAN
+                enableVibration(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+        return manager
+    }
+
+    private fun baseBuilder(context: Context): NotificationCompat.Builder {
+        val logo = BitmapFactory.decodeResource(context.resources, R.drawable.ic_launcher_foreground)
+        return NotificationCompat.Builder(context, CHANNEL)
+            // The transparent NYXO logo is used as the status-bar icon. Android renders
+            // its alpha mask in the system notification color, as required for small icons.
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setLargeIcon(logo)
+            .setColor(NYXO_CYAN)
+            .setColorized(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+    }
+
+    private fun sourceLine(source: String, sender: String): String {
+        val cleanSource = source.ifBlank { "Nachricht" }
+        return if (sender.isNotBlank()) "$cleanSource  ·  $sender" else cleanSource
+    }
+
+    fun show(context: Context, taskId: Long, title: String, source: String, sender: String) {
+        val manager = ensureChannel(context)
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra("task_id", taskId)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(
+            context,
+            taskId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val details = sourceLine(source, sender)
+        val notification = baseBuilder(context)
+            .setContentTitle("NYXO  ·  Aufgabe hinzugefügt")
+            .setContentText(title)
+            .setSubText(details)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle("Aufgabe erfolgreich hinzugefügt")
+                    .bigText("$title\n\n$details")
+                    .setSummaryText("NYXO · Deine Aufgaben im Blick")
+            )
+            .setContentIntent(pending)
+            .build()
+
         manager.notify((taskId % Int.MAX_VALUE).toInt(), notification)
         DebugLog.write(context, "TASK_NOTIFICATION_SENT", "taskId=$taskId | source=$source")
     }
 
-    fun showConfirmation(context: Context, candidate: JSONObject, source: String, sender: String, originalMessage: String, traceId: String, index: Int) {
+    fun showConfirmation(
+        context: Context,
+        candidate: JSONObject,
+        source: String,
+        sender: String,
+        originalMessage: String,
+        traceId: String,
+        index: Int
+    ) {
         val title = candidate.optString("title").trim().take(180)
         if (title.isBlank()) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Neue Aufgaben", NotificationManager.IMPORTANCE_DEFAULT)
-        )
+
+        val manager = ensureChannel(context)
         val notificationId = ("$traceId-$index".hashCode() and 0x7fffffff).coerceAtLeast(1)
+
         fun actionIntent(action: String, requestCode: Int): PendingIntent {
             val intent = Intent(context, TaskConfirmationReceiver::class.java).apply {
                 this.action = action
@@ -41,30 +115,56 @@ object TaskNotifications {
                 putExtra(TaskConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             }
             return PendingIntent.getBroadcast(
-                context, requestCode, intent,
+                context,
+                requestCode,
+                intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
+
         val confirm = actionIntent(TaskConfirmationReceiver.ACTION_CONFIRM, notificationId * 2)
         val dismiss = actionIntent(TaskConfirmationReceiver.ACTION_DISMISS, notificationId * 2 + 1)
-        val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Mögliche Aufgabe erkannt")
+        val details = sourceLine(source, sender)
+
+        val notification = baseBuilder(context)
+            .setContentTitle("NYXO  ·  Aufgabe erkannt?")
             .setContentText(title)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("Ist das wirklich eine Aufgabe für dich?\n$title\n\nQuelle: $source${if (sender.isNotBlank()) " · Absender: $sender" else ""}"))
-            .addAction(android.R.drawable.checkbox_on_background, "Als Aufgabe speichern", confirm)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Keine Aufgabe", dismiss)
-            .setAutoCancel(true)
+            .setSubText(details)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle("Ist das eine Aufgabe für dich?")
+                    .bigText("$title\n\nNYXO hat in einer Nachricht möglicherweise eine Aufgabe erkannt.\n$details")
+                    .setSummaryText("Bitte kurz bestätigen")
+            )
+            .addAction(R.drawable.ic_notification_check, "Aufgabe speichern", confirm)
+            .addAction(R.drawable.ic_notification_close, "Ignorieren", dismiss)
+            .setAutoCancel(false)
             .build()
+
         manager.notify(notificationId, notification)
         DebugLog.write(context, "TASK_CONFIRMATION_NOTIFICATION", "TRACE_ID=$traceId | title=$title")
     }
 
     fun showFailure(context: Context, source: String, sender: String) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Neue Aufgaben", NotificationManager.IMPORTANCE_DEFAULT))
-        val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Nachricht konnte nicht verarbeitet werden").setContentText("$source${if (sender.isNotBlank()) " · $sender" else ""}: Gemini-Verarbeitung fehlgeschlagen. Debugprotokoll prüfen.").setAutoCancel(true).build()
-        try { manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n) }
-        catch (e: SecurityException) { DebugLog.write(context, "TASK_NOTIFICATION_ERROR", "Berechtigung fehlt: ${e.message}") }
+        val manager = ensureChannel(context)
+        val details = sourceLine(source, sender)
+        val notification = baseBuilder(context)
+            .setContentTitle("NYXO  ·  Verarbeitung fehlgeschlagen")
+            .setContentText("Eine Nachricht konnte nicht analysiert werden.")
+            .setSubText(details)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle("Nachricht konnte nicht verarbeitet werden")
+                    .bigText("Die Analyse ist fehlgeschlagen. Deine Nachricht wurde nicht als Aufgabe gespeichert.\n\n$details\n\nÖffne NYXO und prüfe das Debugprotokoll für weitere Informationen.")
+                    .setSummaryText("NYXO · Fehlerdetails im Debugprotokoll")
+            )
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .build()
+
+        try {
+            manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        } catch (e: SecurityException) {
+            DebugLog.write(context, "TASK_NOTIFICATION_ERROR", "Berechtigung fehlt: ${e.message}")
+        }
     }
 }
