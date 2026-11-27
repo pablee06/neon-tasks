@@ -145,6 +145,43 @@ object TaskNotifications {
         DebugLog.write(context, "TASK_CONFIRMATION_NOTIFICATION", "TRACE_ID=$traceId | title=$title")
     }
 
+
+    fun showCalendarConfirmation(context: Context, candidate: JSONObject, source: String, sender: String, traceId: String, index: Int) {
+        val manager = ensureChannel(context)
+        val title = candidate.optString("title").ifBlank { "Neuer Termin" }
+        val date = candidate.optString("date", candidate.optString("due_date"))
+        val start = candidate.optString("start_time").takeIf { it.isNotBlank() && it != "null" }
+        val end = candidate.optString("end_time").takeIf { it.isNotBlank() && it != "null" }
+        val location = candidate.optString("location")
+        val timeLine = if (start == null) "Ganztägig" else if (end == null) start else "$start–$end Uhr"
+        val details = listOf(date, timeLine, location).filter { it.isNotBlank() }.joinToString(" · ")
+        val notificationId = ("calendar-$traceId-$index".hashCode() and 0x7fffffff).coerceAtLeast(1)
+
+        fun actionIntent(action: String, requestCode: Int): PendingIntent {
+            val intent = Intent(context, CalendarEventConfirmationReceiver::class.java).apply {
+                this.action = action
+                putExtra(CalendarEventConfirmationReceiver.EXTRA_CANDIDATE, candidate.toString())
+                putExtra(CalendarEventConfirmationReceiver.EXTRA_SOURCE, source)
+                putExtra(CalendarEventConfirmationReceiver.EXTRA_SENDER, sender)
+                putExtra(CalendarEventConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val confirm = actionIntent(CalendarEventConfirmationReceiver.ACTION_CONFIRM, notificationId * 2)
+        val dismiss = actionIntent(CalendarEventConfirmationReceiver.ACTION_DISMISS, notificationId * 2 + 1)
+        val notification = baseBuilder(context)
+            .setContentTitle("NYXO  ·  Termin erkannt")
+            .setContentText(title)
+            .setSubText(details)
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle("In den Kalender eintragen?").bigText("$title\n\n$details\n\nNYXO hat in einer Nachricht einen Termin erkannt. Soll er in deinen Android-Kalender eingetragen werden?").setSummaryText("Bitte kurz bestätigen"))
+            .addAction(R.drawable.ic_notification_check, "Eintragen", confirm)
+            .addAction(R.drawable.ic_notification_close, "Nicht eintragen", dismiss)
+            .setAutoCancel(false)
+            .build()
+        manager.notify(notificationId, notification)
+        DebugLog.write(context, "CALENDAR_EVENT_CONFIRMATION_REQUESTED", "TRACE_ID=$traceId | title=$title | date=$date | time=${start ?: "ganztägig"}")
+    }
+
     fun showFailure(context: Context, source: String, sender: String) {
         val manager = ensureChannel(context)
         val details = sourceLine(source, sender)

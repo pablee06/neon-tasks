@@ -58,3 +58,11 @@ Kurze Aussagen oder Selbstnotizen wie „Geh jetzt ins Gym“ werden nicht autom
 ## Nachrichtenbasierte Debug-Historie (Version 1.5)
 
 Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem Eintrag pro eingehender Nachricht. Die Übersicht zeigt Quelle (Gmail, WhatsApp, SMS oder System), Empfangszeit und Verarbeitungsstatus. Ein Eintrag kann aufgeklappt werden und enthält den lokalen Nachrichtentext sowie Zeitstempel, Gemini-Modellversuche, HTTP-Status, Serverantwort, Klassifikation, Task-Ergebnisse und Fehlerdetails. Wiederholungsversuche aktualisieren den Status desselben Eintrags. Der API-Key wird nicht protokolliert. Nachrichtentexte und Serverantworten werden lokal gespeichert; Debug-Exporte können deshalb private Inhalte enthalten.
+
+## Kalender-Erkennung aus Nachrichten (Version 2.1)
+
+- Erkennt Gemini in Nachrichten konkrete Termine und datierte Aufgaben, zeigt vor dem Eintragen eine Bestätigungsbenachrichtigung.
+- Übernimmt Datum und, wenn vorhanden, Start-/Endzeit sowie Ort in den Android-Kalender. Ohne Uhrzeit wird ein ganztägiger Termin angelegt.
+- Verknüpft bestätigte Einträge lokal mit Nachrichtenquelle und Absender, damit spätere Nachrichten zum selben Gespräch den Eintrag eindeutig aktualisieren oder bei ausdrücklicher Absage löschen können.
+- Wenn eine datierte Aufgabe und ein passender Kalendereintrag gemeinsam geändert werden, werden beide Einträge synchronisiert.
+- Kalenderänderungen werden nur für Einträge ausgeführt, die NYXO zuvor aus genau diesem Gespräch angelegt hat; unsichere Änderungen werden nicht übernommen.
