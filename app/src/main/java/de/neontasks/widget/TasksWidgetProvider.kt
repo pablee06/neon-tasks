@@ -40,7 +40,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
         // The launcher reports the available widget size in dp.
         // More vertical space means more tasks can be shown.
         private fun taskLimitForHeight(heightDp: Int): Int = when {
-            heightDp <= 110 -> 2
+            heightDp <= 130 -> 2
             heightDp <= 150 -> 4
             heightDp <= 210 -> 6
             else -> 8

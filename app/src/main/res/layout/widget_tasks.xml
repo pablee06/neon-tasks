@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="10dp"
+    android:padding="6dp"
     android:background="#10121B"
     android:clickable="true"
     android:focusable="true">
@@ -18,8 +18,8 @@
         android:textStyle="bold"
         android:fontFamily="sans-serif-condensed"
         android:letterSpacing="0.12"
-        android:textSize="15sp"
-        android:paddingBottom="2dp" />
+        android:textSize="12sp"
+        android:paddingBottom="1dp" />
 
     <TextView
         android:id="@+id/widget_count"
@@ -29,8 +29,8 @@
         android:textStyle="bold"
         android:fontFamily="sans-serif-medium"
         android:letterSpacing="0.06"
-        android:textSize="10sp"
-        android:paddingBottom="4dp" />
+        android:textSize="8sp"
+        android:paddingBottom="1dp" />
 
     <TextView android:id="@+id/widget_task_1" style="@style/NYXOWidgetTask" />
     <TextView android:id="@+id/widget_task_2" style="@style/NYXOWidgetTask" />
