@@ -1,3 +1,4 @@
+
 name: Build NYXO APK
 
 on:
@@ -11,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -21,6 +23,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
       - name: Restore permanent NYXO signing key
         env:
           NYXO_KEYSTORE_BASE64: ${{ secrets.NYXO_KEYSTORE_BASE64 }}
@@ -29,20 +39,16 @@ jobs:
           NYXO_KEY_PASSWORD: ${{ secrets.NYXO_KEY_PASSWORD }}
         run: |
           if [ -z "$NYXO_KEYSTORE_BASE64" ] || [ -z "$NYXO_KEYSTORE_PASSWORD" ] || [ -z "$NYXO_KEY_ALIAS" ] || [ -z "$NYXO_KEY_PASSWORD" ]; then
-            echo "Missing GitHub Actions secrets. Add NYXO_KEYSTORE_BASE64, NYXO_KEYSTORE_PASSWORD, NYXO_KEY_ALIAS and NYXO_KEY_PASSWORD under Settings > Secrets and variables > Actions."
+            echo "Missing GitHub Actions secrets."
             exit 1
           fi
+
           echo "$NYXO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nyxo-upload-key.jks"
+
           echo "NYXO_KEYSTORE_FILE=$RUNNER_TEMP/nyxo-upload-key.jks" >> "$GITHUB_ENV"
           echo "NYXO_KEYSTORE_PASSWORD=$NYXO_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "NYXO_KEY_ALIAS=$NYXO_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "NYXO_KEY_PASSWORD=$NYXO_KEY_PASSWORD" >> "$GITHUB_ENV"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -53,7 +59,8 @@ jobs:
         run: gradle assembleDebug
 
       - name: Verify APK signature
-        run: apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
