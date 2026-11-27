@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
             var whatsappEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_WhatsApp", true)) }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
             var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
+            var privacyPseudonymsEnabled by remember { mutableStateOf(prefs.getBoolean("privacy_pseudonyms_enabled", true)) }
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
             var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
@@ -155,6 +156,8 @@ class MainActivity : ComponentActivity() {
                                 onDeleteRule = { rule -> scope.launch { database.automationRuleDao().delete(rule); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_DELETED", "Regel=${rule.id}") } },
                                 remindersEnabled = remindersEnabled,
                                 onRemindersChange = { enabled -> remindersEnabled = enabled; prefs.edit().putBoolean("smart_reminders_enabled", enabled).apply(); if (enabled) ReminderWorker.schedule(this@MainActivity) else ReminderWorker.cancel(this@MainActivity) },
+                                privacyPseudonymsEnabled = privacyPseudonymsEnabled,
+                                onPrivacyPseudonymsChange = { enabled -> privacyPseudonymsEnabled = enabled; prefs.edit().putBoolean("privacy_pseudonyms_enabled", enabled).apply(); DebugLog.write(this@MainActivity, "PRIVACY_SETTINGS", "Pseudonymisierung=${if (enabled) "aktiviert" else "deaktiviert"}") },
                                 onClearMemory = { scope.launch { database.conversationMemoryDao().clearAll(); DebugLog.write(this@MainActivity, "CONVERSATION_MEMORY_CLEARED", "Gesprächsgedächtnis manuell gelöscht") } },
                                 geminiKey = geminiKey,
                                 onKeyChange = { geminiKey = it; keySaved = false },
@@ -315,6 +318,8 @@ private fun SettingsScreen(
     onDeleteRule: (AutomationRule) -> Unit,
     remindersEnabled: Boolean,
     onRemindersChange: (Boolean) -> Unit,
+    privacyPseudonymsEnabled: Boolean,
+    onPrivacyPseudonymsChange: (Boolean) -> Unit,
     onClearMemory: () -> Unit,
     geminiKey: String,
     onKeyChange: (String) -> Unit,
@@ -429,6 +434,10 @@ private fun SettingsScreen(
                     Text("Android-Benachrichtigungszugriff öffnen")
                 }
                 Text("Es werden nur Inhalte verarbeitet, die in der jeweiligen Android-Benachrichtigung enthalten sind. Diese Inhalte werden zur Analyse an Google Gemini gesendet.", color = Muted, fontSize = 10.sp)
+                HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+                Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                SettingSwitch("Private Daten vor Gemini pseudonymisieren", privacyPseudonymsEnabled, onPrivacyPseudonymsChange)
+                Text("Standardmäßig aktiv: NYXO ersetzt erkannte Namen, Absender, E-Mail-Adressen, Telefonnummern, IBANs, Adressen und lange Nummern lokal durch Platzhalter. Gemini sieht z. B. [PERSON1] oder [EMAIL1]. Die Zuordnung bleibt nur während der Anfrage im Arbeitsspeicher. Antworten werden lokal zurückübersetzt. Die Erkennung kann nicht jede Person oder sensible Angabe sicher finden. Die lokale Debug-Historie enthält weiterhin Originalnachrichten. Für maximalen Schutz aktiviert lassen.", color = Color(0xFFFFC66D), fontSize = 10.sp)
             }
         }
 
