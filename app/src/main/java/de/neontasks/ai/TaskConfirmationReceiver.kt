@@ -3,6 +3,7 @@ package de.neontasks.ai
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -16,6 +17,11 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // Entfernt genau die Abstimmungs-Benachrichtigung, sobald eine Auswahl getroffen wurde.
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
+                if (notificationId != -1) {
+                    context.getSystemService(NotificationManager::class.java).cancel(notificationId)
+                }
                 val action = intent.action
                 val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
                 if (title.isBlank()) return@launch
@@ -31,11 +37,6 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                         .joinToString("") { "%02x".format(it) }
                     val dao = AppDatabase.get(context).taskDao()
                     if (!dao.existsBySourceHash(hash)) {
-                        val priority = when (candidate.optString("priority").lowercase()) {
-                            "kritisch", "critical", "urgent" -> 3
-                            "hoch", "high" -> 2
-                            else -> 1
-                        }
                         val category = candidate.optString("category", "Sonstiges").takeIf {
                             it in setOf("Arbeit", "Privat", "Schule", "IT", "Einkauf", "Haushalt", "Gesundheit", "Finanzen", "Termine", "Sonstiges")
                         } ?: "Sonstiges"
@@ -45,7 +46,7 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                         val doableFromHome = if (candidate.has("doable_from_home") && !candidate.isNull("doable_from_home")) candidate.optBoolean("doable_from_home") else null
                         val energy = candidate.optString("energy_level", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
                         val id = dao.insert(Task(
-                            title = title.take(180), priority = priority, source = source, dueDate = dueDate,
+                            title = title.take(180), source = source, dueDate = dueDate,
                             sourceHash = hash, category = category, estimatedDurationMinutes = duration,
                             effort = effort, location = location, doableFromHome = doableFromHome,
                             energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300)
@@ -77,5 +78,6 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
         const val EXTRA_SOURCE = "candidate_source"
         const val EXTRA_SENDER = "candidate_sender"
         const val EXTRA_MESSAGE = "candidate_message"
+        const val EXTRA_NOTIFICATION_ID = "confirmation_notification_id"
     }
 }

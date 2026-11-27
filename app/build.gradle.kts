@@ -14,8 +14,23 @@ android {
         applicationId = "de.neontasks"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
+    }
+
+    signingConfigs {
+        create("nyxo") {
+            storeFile = file(System.getenv("NYXO_KEYSTORE_FILE") ?: "nyxo-upload-key.jks")
+            storePassword = System.getenv("NYXO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("NYXO_KEY_ALIAS") ?: "nyxo"
+            keyPassword = System.getenv("NYXO_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nyxo")
+        }
     }
 
     buildFeatures {

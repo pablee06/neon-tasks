@@ -5,11 +5,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks ORDER BY done ASC, priority DESC, createdAt DESC")
+    @Query("SELECT * FROM tasks ORDER BY done ASC, createdAt DESC")
     fun observeAll(): Flow<List<Task>>
 
     // The home-screen widget only displays tasks that are still open.
-    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY priority DESC, createdAt DESC LIMIT 8")
+    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY createdAt DESC LIMIT 8")
     suspend fun widgetTasks(): List<Task>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

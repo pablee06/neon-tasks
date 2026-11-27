@@ -38,6 +38,7 @@ object TaskNotifications {
                 putExtra(TaskConfirmationReceiver.EXTRA_SOURCE, source)
                 putExtra(TaskConfirmationReceiver.EXTRA_SENDER, sender)
                 putExtra(TaskConfirmationReceiver.EXTRA_MESSAGE, originalMessage)
+                putExtra(TaskConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             }
             return PendingIntent.getBroadcast(
                 context, requestCode, intent,

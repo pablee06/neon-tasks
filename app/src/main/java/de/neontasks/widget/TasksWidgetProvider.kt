@@ -75,12 +75,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
                     TASK_VIEW_IDS.forEachIndexed { index, viewId ->
                         if (index < visibleTasks.size) {
                             val task = visibleTasks[index]
-                            val priority = when (task.priority) {
-                                3 -> "KRITISCH"
-                                2 -> "HOCH"
-                                else -> "NORMAL"
-                            }
-                            views.setTextViewText(viewId, "• ${task.title}  [$priority]")
+                            views.setTextViewText(viewId, "• ${task.title}")
                             views.setViewVisibility(viewId, View.VISIBLE)
                         } else {
                             views.setTextViewText(viewId, "")

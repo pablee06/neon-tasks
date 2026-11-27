@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             var selectedTab by remember { mutableIntStateOf(0) }
             var input by remember { mutableStateOf("") }
-            var priority by remember { mutableIntStateOf(1) }
             var geminiKey by remember { mutableStateOf(SecureKeyStore.read(this@MainActivity).orEmpty()) }
             var keySaved by remember { mutableStateOf(false) }
             val prefs = remember { getSharedPreferences("neon_ai_settings", MODE_PRIVATE) }
@@ -89,14 +88,12 @@ class MainActivity : ComponentActivity() {
                                 tasks = tasks,
                                 input = input,
                                 onInputChange = { input = it },
-                                priority = priority,
-                                onPriorityChange = { priority = it },
                                 onAdd = {
                                     val title = input.trim()
                                     if (title.isNotEmpty()) {
                                         scope.launch {
                                             try {
-                                                dao.insert(Task(title = title, priority = priority))
+                                                dao.insert(Task(title = title))
                                                 DebugLog.write(this@MainActivity, "TASK", "Manuelle Aufgabe erstellt: $title")
                                                 TasksWidgetProvider.refresh(this@MainActivity)
                                             } catch (e: Exception) {
@@ -174,8 +171,6 @@ private fun TasksScreen(
     tasks: List<Task>,
     input: String,
     onInputChange: (String) -> Unit,
-    priority: Int,
-    onPriorityChange: (Int) -> Unit,
     onAdd: () -> Unit,
     onToggle: (Task, Boolean) -> Unit,
     onDelete: (Task) -> Unit
@@ -215,12 +210,6 @@ private fun TasksScreen(
                         Icon(Icons.Default.Add, contentDescription = "Aufgabe hinzufügen", tint = Cyan)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("NORMAL" to 1, "HOCH" to 2, "KRITISCH" to 3).forEach { (label, value) ->
-                        FilterChip(selected = priority == value, onClick = { onPriorityChange(value) }, label = { Text(label, fontSize = 10.sp) })
-                    }
-                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -253,7 +242,6 @@ private fun TasksScreen(
                                     fontWeight = FontWeight.Medium,
                                     textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None
                                 )
-                                Text(when (task.priority) { 3 -> "KRITISCH"; 2 -> "HOHE PRIORITÄT"; else -> "NORMAL" }, color = if (task.priority == 3) Purple else Muted, fontSize = 9.sp)
                                 val details = buildList {
                                     add(task.category)
                                     task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
