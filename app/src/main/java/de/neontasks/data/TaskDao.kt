@@ -12,6 +12,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY createdAt DESC LIMIT 8")
     suspend fun widgetTasks(): List<Task>
 
+    @Query("SELECT * FROM tasks WHERE done = 0 AND source = :source AND (sender = :sender OR sender = '') ORDER BY createdAt DESC LIMIT 30")
+    suspend fun openTasksForConversation(source: String, sender: String): List<Task>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(task: Task): Long
 

@@ -49,7 +49,7 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                             title = title.take(180), source = source, dueDate = dueDate,
                             sourceHash = hash, category = category, estimatedDurationMinutes = duration,
                             effort = effort, location = location, doableFromHome = doableFromHome,
-                            energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300)
+                            energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = sender
                         ))
                         if (id != -1L) {
                             DebugLog.write(context, "TASK_CONFIRMED", "taskId=$id | title=$title | source=$source")

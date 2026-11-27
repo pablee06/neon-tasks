@@ -20,5 +20,6 @@ data class Task(
     val location: String = "unbekannt",
     val doableFromHome: Boolean? = null,
     val energyLevel: String = "unbekannt",
-    val analysisReason: String = ""
+    val analysisReason: String = "",
+    val sender: String = ""
 )
