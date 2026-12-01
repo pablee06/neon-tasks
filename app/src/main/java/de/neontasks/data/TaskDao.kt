@@ -15,6 +15,13 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done = 0 AND source = :source AND (sender = :sender OR sender = '') ORDER BY createdAt DESC LIMIT 30")
     suspend fun openTasksForConversation(source: String, sender: String): List<Task>
 
+    // Kontextübergreifender Abgleich: Nachrichten aus anderen Apps können dieselbe Aufgabe betreffen.
+    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY createdAt DESC LIMIT 50")
+    suspend fun openTasksForContext(): List<Task>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tasks WHERE done = 0 AND lower(trim(title)) = lower(trim(:title)) AND COALESCE(dueDate, '') = COALESCE(:dueDate, '') AND category = :category)")
+    suspend fun existsOpenTaskByTitleAndDate(title: String, dueDate: String?, category: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(task: Task): Long
 

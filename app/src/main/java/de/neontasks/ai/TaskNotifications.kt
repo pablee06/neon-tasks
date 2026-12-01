@@ -146,40 +146,55 @@ object TaskNotifications {
     }
 
 
-    fun showCalendarConfirmation(context: Context, candidate: JSONObject, source: String, sender: String, traceId: String, index: Int) {
-        val manager = ensureChannel(context)
-        val title = candidate.optString("title").ifBlank { "Neuer Termin" }
-        val date = candidate.optString("date", candidate.optString("due_date"))
-        val start = candidate.optString("start_time").takeIf { it.isNotBlank() && it != "null" }
-        val end = candidate.optString("end_time").takeIf { it.isNotBlank() && it != "null" }
-        val location = candidate.optString("location")
-        val timeLine = if (start == null) "Ganztägig" else if (end == null) start else "$start–$end Uhr"
-        val details = listOf(date, timeLine, location).filter { it.isNotBlank() }.joinToString(" · ")
+    fun showCalendarUpdateConfirmation(context: Context, candidate: JSONObject, source: String, sender: String, traceId: String, index: Int) {
+        val eventId = candidate.optLong("event_id", -1L)
+        if (eventId <= 0L) return
         val notificationId = ("calendar-$traceId-$index".hashCode() and 0x7fffffff).coerceAtLeast(1)
-
         fun actionIntent(action: String, requestCode: Int): PendingIntent {
-            val intent = Intent(context, CalendarEventConfirmationReceiver::class.java).apply {
+            val intent = Intent(context, TaskConfirmationReceiver::class.java).apply {
                 this.action = action
-                putExtra(CalendarEventConfirmationReceiver.EXTRA_CANDIDATE, candidate.toString())
-                putExtra(CalendarEventConfirmationReceiver.EXTRA_SOURCE, source)
-                putExtra(CalendarEventConfirmationReceiver.EXTRA_SENDER, sender)
-                putExtra(CalendarEventConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(TaskConfirmationReceiver.EXTRA_CANDIDATE, candidate.toString())
+                putExtra(TaskConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             }
             return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val confirm = actionIntent(CalendarEventConfirmationReceiver.ACTION_CONFIRM, notificationId * 2)
-        val dismiss = actionIntent(CalendarEventConfirmationReceiver.ACTION_DISMISS, notificationId * 2 + 1)
+        val confirm = actionIntent(TaskConfirmationReceiver.ACTION_CONFIRM_CALENDAR, notificationId * 2)
+        val dismiss = actionIntent(TaskConfirmationReceiver.ACTION_DISMISS, notificationId * 2 + 1)
+        val oldTitle = candidate.optString("current_title", "Kalendertermin")
+        val newTitle = candidate.optString("new_title").ifBlank { oldTitle }
+        val oldStart = candidate.optLong("current_start_epoch_ms", 0L)
+        val start = candidate.optLong("new_start_epoch_ms", 0L)
+        val formatter = java.text.SimpleDateFormat("EEE, dd.MM. · HH:mm", java.util.Locale.GERMANY)
+        val oldTimeText = if (oldStart > 0L) formatter.format(java.util.Date(oldStart)) else "bisheriger Zeitpunkt unbekannt"
+        val newTimeText = if (start > 0L) formatter.format(java.util.Date(start)) else "Zeitpunkt bleibt unverändert"
         val notification = baseBuilder(context)
-            .setContentTitle("NYXO  ·  Termin erkannt")
-            .setContentText(title)
-            .setSubText(details)
-            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle("In den Kalender eintragen?").bigText("$title\n\n$details\n\nNYXO hat in einer Nachricht einen Termin erkannt. Soll er in deinen Android-Kalender eingetragen werden?").setSummaryText("Bitte kurz bestätigen"))
-            .addAction(R.drawable.ic_notification_check, "Eintragen", confirm)
-            .addAction(R.drawable.ic_notification_close, "Nicht eintragen", dismiss)
+            .setContentTitle("NYXO · Terminänderung erkannt")
+            .setContentText(newTitle)
+            .setSubText(sourceLine(source, sender))
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle("Soll NYXO diesen Termin ändern?").bigText("$oldTitle → $newTitle\nBisher: $oldTimeText\nNeu: $newTimeText\n\n${candidate.optString("reason", "Änderung in einer Nachricht erkannt")}").setSummaryText("Kalenderänderung bestätigen"))
+            .addAction(R.drawable.ic_notification_check, "Termin ändern", confirm)
+            .addAction(R.drawable.ic_notification_close, "Ignorieren", dismiss)
             .setAutoCancel(false)
             .build()
-        manager.notify(notificationId, notification)
-        DebugLog.write(context, "CALENDAR_EVENT_CONFIRMATION_REQUESTED", "TRACE_ID=$traceId | title=$title | date=$date | time=${start ?: "ganztägig"}")
+        ensureChannel(context).notify(notificationId, notification)
+        DebugLog.write(context, "CALENDAR_CONFIRMATION_REQUESTED", "TRACE_ID=$traceId | eventId=$eventId | title=$newTitle")
+    }
+
+
+    fun showReviewQuestion(context: Context, question: String, source: String, sender: String, traceId: String) {
+        val manager = ensureChannel(context)
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(context, ("review-$traceId".hashCode() and 0x7fffffff), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val details = sourceLine(source, sender)
+        val notification = baseBuilder(context)
+            .setContentTitle("NYXO · Rückfrage")
+            .setContentText(question.take(180))
+            .setSubText(details)
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle("NYXO ist sich nicht sicher").bigText("$question\n\nNYXO hat nichts automatisch geändert. Öffne die App und prüfe den Vorgang.\n$details").setSummaryText("Keine Änderung ohne deine Bestätigung"))
+            .setContentIntent(pending)
+            .build()
+        manager.notify(("review-$traceId".hashCode() and 0x7fffffff), notification)
+        DebugLog.write(context, "REVIEW_QUESTION_SENT", "TRACE_ID=$traceId | $question")
     }
 
     fun showFailure(context: Context, source: String, sender: String) {

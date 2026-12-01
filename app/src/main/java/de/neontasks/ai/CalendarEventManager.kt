@@ -8,155 +8,88 @@ import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.ZoneId
 import java.util.TimeZone
 
-/** Owns calendar events created from message suggestions and their conversation links. */
 object CalendarEventManager {
-    private const val PREFS = "nyxo_calendar_links"
-    private const val KEY = "linked_events"
+    data class Event(val id: Long, val title: String, val begin: Long, val end: Long, val location: String)
 
-    data class LinkedEvent(
-        val eventId: Long,
-        val title: String,
-        val date: String,
-        val startTime: String,
-        val endTime: String,
-        val location: String,
-        val source: String,
-        val sender: String
-    )
-
-    fun eventsForConversation(context: Context, source: String, sender: String): List<LinkedEvent> =
-        readAll(context).filter { it.source == source && (it.sender == sender || it.sender.isBlank()) }
-
-    fun createFromCandidate(context: Context, candidate: JSONObject, source: String, sender: String): Long {
-        requireCalendarWrite(context)
-        val title = candidate.optString("title").trim().take(180)
-        val dateText = candidate.optString("date").ifBlank { candidate.optString("due_date") }
-        require(title.isNotBlank()) { "Termin ohne Titel" }
-        val date = LocalDate.parse(dateText)
-        val startText = candidate.optString("start_time").takeIf { it.isNotBlank() && it != "null" }
-        val endText = candidate.optString("end_time").takeIf { it.isNotBlank() && it != "null" }
-        val zone = ZoneId.systemDefault()
-        val allDay = startText == null
-        val begin: Long
-        val end: Long
-        if (allDay) {
-            begin = date.atStartOfDay(zone).toInstant().toEpochMilli()
-            end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        } else {
-            val start = LocalDateTime.of(date, LocalTime.parse(startText))
-            val finish = if (endText != null) LocalDateTime.of(date, LocalTime.parse(endText)) else start.plusHours(1)
-            begin = start.atZone(zone).toInstant().toEpochMilli()
-            end = (if (finish.isAfter(start)) finish else finish.plusDays(1)).atZone(zone).toInstant().toEpochMilli()
+    fun readUpcoming(context: Context, days: Int = 180): List<Event> {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
+        val begin = System.currentTimeMillis()
+        val end = begin + days.toLong() * 24L * 60L * 60L * 1000L
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(begin.toString()).appendPath(end.toString()).build()
+        val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION)
+        val result = mutableListOf<Event>()
+        context.contentResolver.query(uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { cursor ->
+            val id = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
+            val title = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+            val start = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+            val finish = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
+            val place = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
+            while (cursor.moveToNext()) result.add(Event(cursor.getLong(id), cursor.getString(title).orEmpty(), cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else ""))
         }
-        val calendarId = writableCalendarId(context)
-        val values = ContentValues().apply {
-            put(CalendarContract.Events.CALENDAR_ID, calendarId)
-            put(CalendarContract.Events.TITLE, title)
-            put(CalendarContract.Events.DTSTART, begin)
-            put(CalendarContract.Events.DTEND, end)
-            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-            put(CalendarContract.Events.EVENT_LOCATION, candidate.optString("location").take(250))
-            put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
-        }
-        val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
-            ?: throw IllegalStateException("Android-Kalender hat den Termin nicht gespeichert")
-        val id = uri.lastPathSegment?.toLongOrNull() ?: throw IllegalStateException("Kalender-ID fehlt")
-        val link = LinkedEvent(id, title, date.toString(), startText.orEmpty(), endText.orEmpty(), candidate.optString("location"), source, sender)
-        save(context, readAll(context).filterNot { it.eventId == id } + link)
-        DebugLog.write(context, "CALENDAR_EVENT_CREATED", "eventId=$id | title=$title | date=$dateText | time=${startText ?: "ganztägig"} | source=$source")
-        return id
+        return result
     }
 
-    fun updateLinkedEvent(context: Context, eventId: Long, action: JSONObject): Boolean {
-        requireCalendarWrite(context)
-        val existing = readAll(context).firstOrNull { it.eventId == eventId } ?: return false
-        val title = action.optString("title", existing.title).ifBlank { existing.title }.take(180)
-        val dateText = action.optString("date", existing.date).ifBlank { existing.date }
-        val startText = action.optString("start_time", existing.startTime).takeIf { it.isNotBlank() && it != "null" }
-        val endText = action.optString("end_time", existing.endTime).takeIf { it.isNotBlank() && it != "null" }
-        val location = action.optString("location", existing.location).take(250)
-        val date = LocalDate.parse(dateText)
-        val zone = ZoneId.systemDefault()
-        val allDay = startText == null
-        val begin: Long
-        val end: Long
-        if (allDay) {
-            begin = date.atStartOfDay(zone).toInstant().toEpochMilli()
-            end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        } else {
-            val start = LocalDateTime.of(date, LocalTime.parse(startText))
-            val finish = if (endText != null) LocalDateTime.of(date, LocalTime.parse(endText)) else start.plusHours(1)
-            begin = start.atZone(zone).toInstant().toEpochMilli()
-            end = (if (finish.isAfter(start)) finish else finish.plusDays(1)).atZone(zone).toInstant().toEpochMilli()
+    private fun calendarCanEdit(context: Context, calendarId: Long): Boolean {
+        val projection = arrayOf(CalendarContract.Calendars.ACCESS_LEVEL)
+        context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, "${CalendarContract.Calendars._ID}=?", arrayOf(calendarId.toString()), null)?.use { c ->
+            if (!c.moveToFirst()) return false
+            return c.getInt(0) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
         }
+        return false
+    }
+
+    private fun isSingleEditableEvent(context: Context, eventId: Long): Boolean {
+        val projection = arrayOf(CalendarContract.Events.RRULE, CalendarContract.Events.RDATE, CalendarContract.Events.ORIGINAL_ID, CalendarContract.Events.CALENDAR_ID)
+        context.contentResolver.query(CalendarContract.Events.CONTENT_URI, projection, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString()), null)?.use { c ->
+            if (!c.moveToFirst()) return false
+            val isSingle = c.getString(0).isNullOrBlank() && c.getString(1).isNullOrBlank() && c.isNull(2)
+            return isSingle && calendarCanEdit(context, c.getLong(3))
+        }
+        return false
+    }
+
+    fun contextJson(context: Context): JSONArray = JSONArray().apply {
+        readUpcoming(context).distinctBy { it.id }.filter { isSingleEditableEvent(context, it.id) }.take(100).forEach { event ->
+            put(JSONObject().put("event_id", event.id).put("title", event.title).put("start_epoch_ms", event.begin).put("end_epoch_ms", event.end).put("location", event.location))
+        }
+    }
+
+    fun update(context: Context, eventId: Long, candidate: JSONObject): Boolean {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("WRITE_CALENDAR-Berechtigung fehlt")
+        val uri = CalendarContract.Events.CONTENT_URI
+        val projection = arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.RRULE, CalendarContract.Events.RDATE, CalendarContract.Events.ORIGINAL_ID)
+        var oldTitle = ""
+        var oldStart = 0L
+        var oldEnd = 0L
+        var calendarId = -1L
+        var recurrenceRule = ""
+        var recurrenceDates = ""
+        var originalId = 0L
+        context.contentResolver.query(uri, projection, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString()), null)?.use { c ->
+            if (!c.moveToFirst()) return false
+            oldTitle = c.getString(0).orEmpty(); oldStart = c.getLong(1); oldEnd = c.getLong(2); calendarId = c.getLong(3)
+            recurrenceRule = c.getString(4).orEmpty(); recurrenceDates = c.getString(5).orEmpty(); originalId = if (c.isNull(6)) 0L else c.getLong(6)
+        } ?: return false
+        // Never rewrite an entire recurring series or an event in a calendar without edit access.
+        if (calendarId < 0 || oldStart <= 0 || oldEnd <= oldStart || recurrenceRule.isNotBlank() || recurrenceDates.isNotBlank() || originalId > 0L || !calendarCanEdit(context, calendarId)) return false
+        if (candidate.optLong("current_start_epoch_ms", oldStart) != oldStart || candidate.optString("current_title", oldTitle) != oldTitle) {
+            DebugLog.write(context, "CALENDAR_UPDATE_STALE", "eventId=$eventId | Termin wurde seit der Analyse verändert")
+            return false
+        }
+        val newStart = candidate.optLong("new_start_epoch_ms", oldStart)
+        val newEnd = candidate.optLong("new_end_epoch_ms", if (newStart != oldStart) newStart + (oldEnd-oldStart) else oldEnd)
+        if (newStart <= 0 || newEnd <= newStart) return false
         val values = ContentValues().apply {
-            put(CalendarContract.Events.TITLE, title)
-            put(CalendarContract.Events.DTSTART, begin)
-            put(CalendarContract.Events.DTEND, end)
+            put(CalendarContract.Events.DTSTART, newStart)
+            put(CalendarContract.Events.DTEND, newEnd)
+            if (candidate.has("new_title") && candidate.optString("new_title").isNotBlank()) put(CalendarContract.Events.TITLE, candidate.optString("new_title").take(200))
+            if (candidate.has("new_location")) put(CalendarContract.Events.EVENT_LOCATION, candidate.optString("new_location").take(300))
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-            put(CalendarContract.Events.EVENT_LOCATION, location)
-            put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
         }
         val changed = context.contentResolver.update(CalendarContract.Events.CONTENT_URI, values, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString())) > 0
-        if (changed) {
-            save(context, readAll(context).map { if (it.eventId == eventId) it.copy(title = title, date = dateText, startTime = startText.orEmpty(), endTime = endText.orEmpty(), location = location) else it })
-            DebugLog.write(context, "CALENDAR_EVENT_UPDATED", "eventId=$eventId | title=$title | date=$dateText | time=${startText ?: "ganztägig"}")
-        }
+        DebugLog.write(context, if (changed) "CALENDAR_EVENT_UPDATED" else "CALENDAR_EVENT_UPDATE_FAILED", "eventId=$eventId | title=$oldTitle | oldStart=$oldStart | newStart=$newStart")
         return changed
-    }
-
-    fun deleteLinkedEvent(context: Context, eventId: Long): Boolean {
-        requireCalendarWrite(context)
-        val deleted = context.contentResolver.delete(CalendarContract.Events.CONTENT_URI, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString())) > 0
-        save(context, readAll(context).filterNot { it.eventId == eventId })
-        if (deleted) DebugLog.write(context, "CALENDAR_EVENT_DELETED", "eventId=$eventId")
-        return deleted
-    }
-
-    fun contextJson(events: List<LinkedEvent>): String = JSONArray().apply {
-        events.forEach { event -> put(JSONObject()
-            .put("event_id", event.eventId).put("title", event.title).put("date", event.date)
-            .put("start_time", event.startTime).put("end_time", event.endTime)
-            .put("location", event.location)) }
-    }.toString()
-
-    private fun requireCalendarWrite(context: Context) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-            throw SecurityException("Kalenderberechtigung fehlt")
-        }
-    }
-
-    private fun writableCalendarId(context: Context): Long {
-        val projection = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.VISIBLE)
-        context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, "${CalendarContract.Calendars.VISIBLE}=1", null, "${CalendarContract.Calendars._ID} ASC")?.use { cursor ->
-            val id = cursor.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
-            val access = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
-            while (cursor.moveToNext()) if (cursor.getInt(access) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) return cursor.getLong(id)
-        }
-        throw IllegalStateException("Kein beschreibbarer Android-Kalender gefunden")
-    }
-
-    private fun readAll(context: Context): List<LinkedEvent> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { i ->
-                val o = array.optJSONObject(i) ?: return@mapNotNull null
-                LinkedEvent(o.optLong("event_id"), o.optString("title"), o.optString("date"), o.optString("start_time"), o.optString("end_time"), o.optString("location"), o.optString("source"), o.optString("sender"))
-            }
-        } catch (_: Exception) { emptyList() }
-    }
-
-    private fun save(context: Context, events: List<LinkedEvent>) {
-        val array = JSONArray()
-        events.forEach { e -> array.put(JSONObject().put("event_id", e.eventId).put("title", e.title).put("date", e.date).put("start_time", e.startTime).put("end_time", e.endTime).put("location", e.location).put("source", e.source).put("sender", e.sender)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 }

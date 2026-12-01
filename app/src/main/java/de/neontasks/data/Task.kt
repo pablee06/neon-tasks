@@ -10,6 +10,7 @@ data class Task(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val done: Boolean = false,
+    @Deprecated("Legacy database column retained for update compatibility; task priorities are not used by NYXO.")
     val priority: Int = 1,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "''") val source: String = "",

@@ -23,6 +23,15 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                     context.getSystemService(NotificationManager::class.java).cancel(notificationId)
                 }
                 val action = intent.action
+                if (action == ACTION_CONFIRM_CALENDAR) {
+                    val candidate = JSONObject(intent.getStringExtra(EXTRA_CANDIDATE).orEmpty())
+                    val eventId = candidate.optLong("event_id", -1L)
+                    if (eventId > 0L) {
+                        val changed = CalendarEventManager.update(context, eventId, candidate)
+                        DebugLog.write(context, if (changed) "CALENDAR_UPDATE_CONFIRMED" else "CALENDAR_UPDATE_NOT_APPLIED", "eventId=$eventId")
+                    }
+                    return@launch
+                }
                 val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
                 if (title.isBlank()) return@launch
                 if (action == ACTION_CONFIRM) {
@@ -73,6 +82,7 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_CONFIRM = "de.neontasks.action.CONFIRM_TASK"
         const val ACTION_DISMISS = "de.neontasks.action.DISMISS_TASK"
+        const val ACTION_CONFIRM_CALENDAR = "de.neontasks.action.CONFIRM_CALENDAR_UPDATE"
         const val EXTRA_TITLE = "candidate_title"
         const val EXTRA_CANDIDATE = "candidate_json"
         const val EXTRA_SOURCE = "candidate_source"
