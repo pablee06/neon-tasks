@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { getSharedPreferences("neon_ai_settings", MODE_PRIVATE) }
             var gmailEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_Gmail", true)) }
             var whatsappEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_WhatsApp", true)) }
+            var whatsappOutgoingEnabled by remember { mutableStateOf(prefs.getBoolean("whatsapp_outgoing_accessibility_enabled", false)) }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
             var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
             var privacyPseudonymsEnabled by remember { mutableStateOf(prefs.getBoolean("privacy_pseudonyms_enabled", true)) }
@@ -181,6 +182,8 @@ class MainActivity : ComponentActivity() {
                                 onGmailChange = { gmailEnabled = it; prefs.edit().putBoolean("enabled_Gmail", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Gmail aktiviert=$it") },
                                 whatsappEnabled = whatsappEnabled,
                                 onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
+                                whatsappOutgoingEnabled = whatsappOutgoingEnabled,
+                                onWhatsappOutgoingChange = { whatsappOutgoingEnabled = it; prefs.edit().putBoolean("whatsapp_outgoing_accessibility_enabled", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp-Erkennung gesendeter Nachrichten aktiviert=$it") },
                                 smsEnabled = smsEnabled,
                                 onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
                                 verboseLogs = verboseLogs,
@@ -334,6 +337,8 @@ private fun SettingsScreen(
     onGmailChange: (Boolean) -> Unit,
     whatsappEnabled: Boolean,
     onWhatsappChange: (Boolean) -> Unit,
+    whatsappOutgoingEnabled: Boolean,
+    onWhatsappOutgoingChange: (Boolean) -> Unit,
     smsEnabled: Boolean,
     onSmsChange: (Boolean) -> Unit,
     verboseLogs: Boolean,
@@ -434,11 +439,15 @@ private fun SettingsScreen(
                 Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
-                SettingSwitch("SMS", smsEnabled, onSmsChange)
+                SettingSwitch("Eigene WhatsApp-Nachrichten erkennen", whatsappOutgoingEnabled, onWhatsappOutgoingChange)
+                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Bedienungshilfen für gesendete Nachrichten öffnen")
+                }
+                Text("Für eigene Nachrichten benötigt NYXO zusätzlich den Bedienungshilfen-Zugriff. Er funktioniert nur, wenn ein WhatsApp-Chat sichtbar ist und WhatsApp die eigene Nachricht eindeutig als gesendet kennzeichnet. Versteckte Chats und Nachrichten bei geschlossener App können damit nicht zuverlässig gelesen werden. Eingehende Nachrichten werden weiterhin über den Benachrichtigungszugriff erkannt.", color = Color(0xFFFFC66D), fontSize = 10.sp)
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Android-Benachrichtigungszugriff öffnen")
                 }
-                Text("Es werden nur Inhalte verarbeitet, die in der jeweiligen Android-Benachrichtigung enthalten sind. Diese Inhalte werden zur Analyse an Google Gemini gesendet.", color = Muted, fontSize = 10.sp)
+                Text("Nachrichteninhalte werden zur Analyse an Google Gemini gesendet. Die lokale Pseudonymisierung bleibt aktiv, sofern du sie nicht ausschaltest.", color = Muted, fontSize = 10.sp)
                 HorizontalDivider(color = Muted.copy(alpha = 0.25f))
                 Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Private Daten vor Gemini pseudonymisieren", privacyPseudonymsEnabled, onPrivacyPseudonymsChange)

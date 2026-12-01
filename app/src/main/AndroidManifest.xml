@@ -26,6 +26,18 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <service
+            android:name=".ai.WhatsAppOutgoingAccessibilityService"
+            android:label="NYXO WhatsApp-Nachrichtenerkennung"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
         <receiver
             android:name=".ai.TaskConfirmationReceiver"
             android:exported="false" />

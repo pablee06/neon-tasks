@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whatsapp_accessibility_description">Erkennt eigene, in WhatsApp sichtbare gesendete Nachrichten für NYXO. Liest keine versteckten Chats.</string>
+</resources>
