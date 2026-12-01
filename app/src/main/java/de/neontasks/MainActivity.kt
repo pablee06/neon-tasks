@@ -47,6 +47,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import de.neontasks.ai.ReminderWorker
 import androidx.core.content.ContextCompat
+import androidx.room.withTransaction
 import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
-                                Text("SYSTEM AKTIV", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                Text("v1.18", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                             }
                         }
 
@@ -220,12 +221,25 @@ class MainActivity : ComponentActivity() {
                                                     val location = candidate.optString("location", "unbekannt").lowercase().takeIf { it in setOf("zuhause", "unterwegs", "arbeitsplatz", "online", "unbekannt") } ?: "unbekannt"
                                                     val home = if (candidate.has("doable_from_home") && !candidate.isNull("doable_from_home")) candidate.optBoolean("doable_from_home") else null
                                                     val energy = candidate.optString("energy_level", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
-                                                    val taskId = dao.insert(Task(title = title, source = decision.source, dueDate = dueDate, sourceHash = hash, category = category, estimatedDurationMinutes = duration, effort = effort, location = location, doableFromHome = home, energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = decision.sender))
-                                                    if (taskId != -1L || dao.existsBySourceHash(hash)) {
-                                                        database.pendingDecisionDao().setStatus(decision.id, "ACCEPTED")
-                                                        if (taskId != -1L) TaskNotifications.show(this@MainActivity, taskId, title, decision.source, decision.sender)
+                                                    val result = database.withTransaction {
+                                                        // The transaction prevents a stale/double tap from accepting an already ignored item.
+                                                        if (database.pendingDecisionDao().get(decision.id)?.status != "OPEN") {
+                                                            -1L
+                                                        } else {
+                                                            val insertedId = dao.insert(Task(title = title, source = decision.source, dueDate = dueDate, sourceHash = hash, category = category, estimatedDurationMinutes = duration, effort = effort, location = location, doableFromHome = home, energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = decision.sender))
+                                                            val persisted = insertedId != -1L || dao.existsBySourceHash(hash)
+                                                            if (persisted) {
+                                                                database.pendingDecisionDao().setStatus(decision.id, "ACCEPTED")
+                                                                if (insertedId != -1L) insertedId else -2L
+                                                            } else -1L
+                                                        }
+                                                    }
+                                                    if (result != -1L) {
+                                                        if (result > 0L) TaskNotifications.show(this@MainActivity, result, title, decision.source, decision.sender)
                                                         TasksWidgetProvider.refresh(this@MainActivity)
                                                         DebugLog.write(this@MainActivity, "DECISION_ACCEPTED", "${decision.id} | $title")
+                                                    } else {
+                                                        DebugLog.write(this@MainActivity, "DECISION_NOT_ACCEPTED", "${decision.id} | bereits bearbeitet oder Speicherung fehlgeschlagen")
                                                     }
                                                 }
                                             } catch (e: Exception) {
@@ -295,7 +309,20 @@ class MainActivity : ComponentActivity() {
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(navSymbols[index], color = if (active) Cyan else Muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Box(contentAlignment = Alignment.TopEnd) {
+                                        Text(navSymbols[index], color = if (active) Cyan else Muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        if (index == 5 && decisions.count { it.status == "OPEN" } > 0) {
+                                            Box(
+                                                Modifier.offset(x = 7.dp, y = (-3).dp)
+                                                    .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
+                                                    .background(Color(0xFFFF7B75), RoundedCornerShape(50))
+                                                    .padding(horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(decisions.count { it.status == "OPEN" }.coerceAtMost(99).toString(), color = Color(0xFF160B12), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                            }
+                                        }
+                                    }
                                     Text(label, color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                                 }
                             }
@@ -306,6 +333,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private fun formatDueDate(raw: String): String = runCatching {
+    java.time.LocalDate.parse(raw).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy", java.util.Locale.GERMANY))
+}.getOrDefault(raw)
 
 @Composable
 private fun TasksScreen(
@@ -398,7 +429,7 @@ private fun TasksScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("DEINE AUFGABEN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Prioritäten und Details auf einen Blick", color = Muted, fontSize = 10.sp)
+                Text("Fälligkeiten und Details auf einen Blick", color = Muted, fontSize = 10.sp)
             }
             Box(Modifier.background(Color(0xFF1B3043), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                 Text("$open AKTIV", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
@@ -438,7 +469,7 @@ private fun TasksScreen(
                                 when (task.location) { "zuhause" -> add("Zuhause"); "unterwegs" -> add("Unterwegs"); "arbeitsplatz" -> add("Arbeitsplatz"); "online" -> add("Online") }
                                 task.doableFromHome?.let { add(if (it) "Von zuhause möglich" else "Nicht von zuhause") }
                                 if (task.source.isNotBlank()) add(task.source)
-                                task.dueDate?.let { add("Fällig: $it") }
+                                task.dueDate?.let { add("Fällig: ${formatDueDate(it)}") }
                             }
                             Text(details.joinToString("  ·  "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                             if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)

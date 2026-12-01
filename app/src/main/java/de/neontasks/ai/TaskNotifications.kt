@@ -44,7 +44,7 @@ object TaskNotifications {
         return NotificationCompat.Builder(context, CHANNEL)
             // The transparent NYXO logo is used as the status-bar icon. Android renders
             // its alpha mask in the system notification color, as required for small icons.
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_check)
             .setLargeIcon(logo)
             .setColor(NYXO_CYAN)
             .setColorized(false)

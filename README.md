@@ -1,4 +1,4 @@
-# NEON TASKS
+# NYXO
 
 Android/Kotlin-Aufgabenverwaltung mit optionaler Gemini-Nachrichtenanalyse.
 
@@ -7,6 +7,7 @@ Android/Kotlin-Aufgabenverwaltung mit optionaler Gemini-Nachrichtenanalyse.
 - **Plan**: lokale Übersicht und Sortierung offener Aufgaben.
 - **Kalender**: Kalenderansicht und Kalenderintegration.
 - **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus und letzte KI-Verarbeitungsvorgänge.
+- **Inbox**: dauerhaft gespeicherte Entscheidungen mit Offen-, Übernommen- und Ignoriert-Verlauf.
 - **System**: Gemini API-Key, Quellen-Schalter, Benachrichtigungszugriff und technische Einstellungen.
 
 ## Debugprotokoll
@@ -15,7 +16,7 @@ In Einstellungen kann die ausführliche Protokollierung eingeschaltet werden. Da
 **Datenschutz:** Ausführliche Logs können private Nachrichteninhalte enthalten. Nur bei Bedarf aktivieren und nach dem Debuggen löschen. Nachrichtentexte werden für die KI-Analyse an Google Gemini übertragen.
 
 ## Build
-Im GitHub-Repository den Workflow `Build NEON TASKS APK` ausführen. Das Artefakt `NEON-TASKS-APK` enthält die Debug-APK.
+Im GitHub-Repository den Workflow `Build NYXO APK` ausführen. Das Artefakt `NYXO-APK-v<Version>` enthält die Debug-APK.
 
 ## Hinweise
 - Für Gemini ist ein gültiger API-Key erforderlich.
@@ -23,7 +24,7 @@ Im GitHub-Repository den Workflow `Build NEON TASKS APK` ausführen. Das Artefak
 - Ein Debug-APK-Build ist nicht automatisch für die Veröffentlichung im Play Store geeignet.
 - Der API-Key ist lokal mit Android Keystore verschlüsselt. Für eine öffentliche Verteilung sollte ein Backend verwendet werden, damit kein persönlicher API-Key in einer APK liegt.
 
-## NEON TASKS – Nachrichtenverarbeitung (aktualisiert)
+## NYXO – Nachrichtenverarbeitung (aktualisiert)
 
 - WhatsApp, SMS und Gmail werden ausschließlich über den Android-Benachrichtigungszugriff erkannt. Es werden nur die Textfelder ausgewertet, die die jeweilige App in ihrer Benachrichtigung bereitstellt.
 - Die Erkennung nutzt den eingestellten Namen und die E-Mail-Adresse sowie eine einstellbare Konfidenzschwelle. Unklare Fälle werden nicht automatisch als Aufgabe gespeichert.
@@ -109,3 +110,11 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Erkannte manuell zu bestätigende Aufgabenentscheidungen werden dauerhaft lokal gespeichert und bleiben nach dem Wegwischen der Android-Benachrichtigung verfügbar.
 - Aufgaben können in der App übernommen oder ignoriert werden; Android-Aktionsschaltflächen aktualisieren denselben Entscheidungsstatus.
 - Room-Datenbankmigration 7→8 ergänzt die Tabelle `pending_decisions`; vorhandene Aufgaben und Daten bleiben erhalten.
+
+
+## NYXO 1.18 (versionCode 19)
+- Benachrichtigungszentrale visuell gegliedert: kompakte Übersicht offener Entscheidungen, Statuszähler und klarere Entscheidungs-Karten.
+- Aufgabenmetadaten wie Kategorie, Fälligkeit und geschätzte Dauer werden in Entscheidungskarten besser lesbar angezeigt.
+- Navigation zeigt die offene Anzahl an Entscheidungen direkt am Inbox-Eintrag.
+- Benachrichtigungsaktionen markieren Entscheidungen erst nach erfolgreicher Aufgabenpersistenz als übernommen. Veraltete Aktionsaufrufe werden abgefangen.
+- Keine neuen Produktfunktionen; Fokus auf Übersichtlichkeit und verlässlichere Statusführung.

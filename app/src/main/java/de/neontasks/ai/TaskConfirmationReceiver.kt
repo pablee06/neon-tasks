@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.app.NotificationManager
+import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,10 +25,9 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                 }
                 val action = intent.action
                 val decisionId = intent.getStringExtra(EXTRA_DECISION_ID)
-                if (decisionId != null && (action == ACTION_CONFIRM || action == ACTION_DISMISS)) {
-                    AppDatabase.get(context).pendingDecisionDao().setStatus(
-                        decisionId, if (action == ACTION_CONFIRM) "ACCEPTED" else "IGNORED"
-                    )
+                val database = AppDatabase.get(context)
+                if (decisionId != null && action == ACTION_DISMISS) {
+                    database.pendingDecisionDao().setStatus(decisionId, "IGNORED")
                 }
                 if (action == ACTION_CONFIRM_CALENDAR) {
                     val candidate = JSONObject(intent.getStringExtra(EXTRA_CANDIDATE).orEmpty())
@@ -50,29 +50,38 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                     val hash = MessageDigest.getInstance("SHA-256")
                         .digest("$source|$sender|$originalMessage|$identity".toByteArray())
                         .joinToString("") { "%02x".format(it) }
-                    val dao = AppDatabase.get(context).taskDao()
-                    if (!dao.existsBySourceHash(hash)) {
-                        val category = candidate.optString("category", "Sonstiges").takeIf {
-                            it in setOf("Arbeit", "Privat", "Schule", "IT", "Einkauf", "Haushalt", "Gesundheit", "Finanzen", "Termine", "Sonstiges")
-                        } ?: "Sonstiges"
-                        val duration = candidate.optInt("estimated_duration_minutes", -1).takeIf { it in 1..10080 }
-                        val effort = candidate.optString("effort", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
-                        val location = candidate.optString("location", "unbekannt").lowercase().takeIf { it in setOf("zuhause", "unterwegs", "arbeitsplatz", "online", "unbekannt") } ?: "unbekannt"
-                        val doableFromHome = if (candidate.has("doable_from_home") && !candidate.isNull("doable_from_home")) candidate.optBoolean("doable_from_home") else null
-                        val energy = candidate.optString("energy_level", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
-                        val id = dao.insert(Task(
-                            title = title.take(180), source = source, dueDate = dueDate,
-                            sourceHash = hash, category = category, estimatedDurationMinutes = duration,
-                            effort = effort, location = location, doableFromHome = doableFromHome,
-                            energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = sender
-                        ))
-                        if (id != -1L) {
-                            DebugLog.write(context, "TASK_CONFIRMED", "taskId=$id | title=$title | source=$source")
-                            TaskNotifications.show(context, id, title, source, sender)
+                    val dao = database.taskDao()
+                    val category = candidate.optString("category", "Sonstiges").takeIf {
+                        it in setOf("Arbeit", "Privat", "Schule", "IT", "Einkauf", "Haushalt", "Gesundheit", "Finanzen", "Termine", "Sonstiges")
+                    } ?: "Sonstiges"
+                    val duration = candidate.optInt("estimated_duration_minutes", -1).takeIf { it in 1..10080 }
+                    val effort = candidate.optString("effort", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
+                    val location = candidate.optString("location", "unbekannt").lowercase().takeIf { it in setOf("zuhause", "unterwegs", "arbeitsplatz", "online", "unbekannt") } ?: "unbekannt"
+                    val doableFromHome = if (candidate.has("doable_from_home") && !candidate.isNull("doable_from_home")) candidate.optBoolean("doable_from_home") else null
+                    val energy = candidate.optString("energy_level", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
+                    val result = database.withTransaction {
+                        if (decisionId != null && database.pendingDecisionDao().get(decisionId)?.status != "OPEN") {
+                            -1L
+                        } else {
+                            val insertedId = dao.insert(Task(
+                                title = title.take(180), source = source, dueDate = dueDate,
+                                sourceHash = hash, category = category, estimatedDurationMinutes = duration,
+                                effort = effort, location = location, doableFromHome = doableFromHome,
+                                energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = sender
+                            ))
+                            val persisted = insertedId != -1L || dao.existsBySourceHash(hash)
+                            if (persisted && decisionId != null) database.pendingDecisionDao().setStatus(decisionId, "ACCEPTED")
+                            if (insertedId != -1L) insertedId else if (persisted) -2L else -1L
+                        }
+                    }
+                    when {
+                        result > 0L -> {
+                            DebugLog.write(context, "TASK_CONFIRMED", "taskId=$result | title=$title | source=$source")
+                            TaskNotifications.show(context, result, title, source, sender)
                             de.neontasks.widget.TasksWidgetProvider.refresh(context)
                         }
-                    } else {
-                        DebugLog.write(context, "TASK_CONFIRM_DUPLICATE", "title=$title | source=$source")
+                        result == -2L -> DebugLog.write(context, "TASK_CONFIRM_DUPLICATE", "title=$title | source=$source")
+                        else -> DebugLog.write(context, "TASK_CONFIRMATION_STALE", "decisionId=$decisionId | Entscheidung bereits bearbeitet oder nicht gespeichert")
                     }
                 } else if (action == ACTION_DISMISS) {
                     DebugLog.write(context, "TASK_SUGGESTION_DISMISSED", "title=$title")

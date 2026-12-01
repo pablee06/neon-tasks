@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.neontasks.data.PendingDecision
@@ -27,17 +28,35 @@ fun BenachrichtigungszentraleScreen(
 ) {
     var filter by remember { mutableStateOf("OPEN") }
     val openCount = decisions.count { it.status == "OPEN" }
+    val acceptedCount = decisions.count { it.status == "ACCEPTED" }
+    val ignoredCount = decisions.count { it.status == "IGNORED" }
     val shown = decisions.filter { it.status == filter }
     Column(Modifier.fillMaxSize()) {
         Text("SYSTEM-CENTER", color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
         Text("Benachrichtigungszentrale", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Entscheidungen bleiben hier erhalten, auch wenn du Android-Benachrichtigungen wegwischst.", color = Color(0xFF91A4BD), fontSize = 12.sp)
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("OPEN" to "Offen ($openCount)", "ACCEPTED" to "Übernommen", "IGNORED" to "Ignoriert").forEach { (key, label) ->
+        Text("Hier gehen keine Entscheidungen verloren. Auch dann nicht, wenn Android eine Benachrichtigung entfernt.", color = Color(0xFF91A4BD), fontSize = 12.sp, lineHeight = 17.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12263A)), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("WARTEN AUF DICH", color = Color(0xFF91A4BD), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (openCount == 0) "Alles geklärt" else "$openCount offene ${if (openCount == 1) "Entscheidung" else "Entscheidungen"}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.size(42.dp).background(Color(0xFF48DDF5).copy(alpha = 0.12f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                    Text(openCount.toString(), color = Color(0xFF48DDF5), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().background(Color(0xFF0D1725), RoundedCornerShape(14.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(
+                Triple("OPEN", "Offen", openCount),
+                Triple("ACCEPTED", "Übernommen", acceptedCount),
+                Triple("IGNORED", "Ignoriert", ignoredCount)
+            ).forEach { (key, label, count) ->
                 val selected = filter == key
-                TextButton(onClick = { filter = key }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColors(contentColor = if (selected) Color(0xFF48DDF5) else Color(0xFF91A4BD))) {
-                    Text(label, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                TextButton(onClick = { filter = key }, modifier = Modifier.weight(1f).background(if (selected) Color(0xFF1A3549) else Color.Transparent, RoundedCornerShape(10.dp)), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), colors = ButtonDefaults.textButtonColors(contentColor = if (selected) Color(0xFF48DDF5) else Color(0xFF91A4BD))) {
+                    Text("$label  $count", fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 }
             }
         }
@@ -55,16 +74,25 @@ fun BenachrichtigungszentraleScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(decision.source.uppercase(), color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("  ·  ${decision.sender.ifBlank { "Unbekannter Absender" }}", color = Color(0xFF91A4BD), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                Text("  ·  ${decision.sender.ifBlank { "Unbekannter Absender" }}", color = Color(0xFF91A4BD), fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(decision.createdAt)), color = Color(0xFF91A4BD), fontSize = 9.sp)
                             }
-                            val title = try { org.json.JSONObject(decision.candidateJson).optString("title", "Aufgabenvorschlag") } catch (_: Exception) { "Aufgabenvorschlag" }
-                            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("„${decision.message.take(420)}${if (decision.message.length > 420) "…" else ""}“", color = Color(0xFFB6C5D8), fontSize = 12.sp)
+                            val candidate = remember(decision.id, decision.candidateJson) {
+                                runCatching { org.json.JSONObject(decision.candidateJson) }.getOrNull()
+                            }
+                            val title = candidate?.optString("title")?.takeIf { it.isNotBlank() } ?: "Aufgabenvorschlag"
+                            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val details = buildList {
+                                candidate?.optString("category")?.takeIf { it.isNotBlank() && it != "null" }?.let { add(it) }
+                                candidate?.optString("due_date")?.takeIf { it.isNotBlank() && it != "null" }?.let { add("Fällig: $it") }
+                                candidate?.optInt("estimated_duration_minutes", 0)?.takeIf { it > 0 }?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 > 0) " ${it % 60} min" else ""}" else "$it min") }
+                            }
+                            if (details.isNotEmpty()) Text(details.joinToString("  ·  "), color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("„${decision.message.take(420)}${if (decision.message.length > 420) "…" else ""}“", color = Color(0xFFB6C5D8), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             when (decision.status) {
                                 "OPEN" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) { Text("Als Aufgabe hinzufügen", fontSize = 11.sp) }
-                                    OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(0.55f), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) { Text("Ignorieren", fontSize = 11.sp) }
+                                    Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) { Text("Als Aufgabe hinzufügen", fontSize = 10.sp, maxLines = 1) }
+                                    OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(0.62f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) { Text("Ignorieren", fontSize = 10.sp, maxLines = 1) }
                                 }
                                 "ACCEPTED" -> Text("✓ Als Aufgabe übernommen", color = Color(0xFF64E0B0), fontSize = 11.sp)
                                 else -> Text("Ignoriert · Keine Aufgabe erstellt", color = Color(0xFF91A4BD), fontSize = 11.sp)
