@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
-                                Text("v1.18", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                Text("v1.19", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                             }
                         }
 

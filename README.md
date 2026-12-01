@@ -118,3 +118,9 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Navigation zeigt die offene Anzahl an Entscheidungen direkt am Inbox-Eintrag.
 - Benachrichtigungsaktionen markieren Entscheidungen erst nach erfolgreicher Aufgabenpersistenz als übernommen. Veraltete Aktionsaufrufe werden abgefangen.
 - Keine neuen Produktfunktionen; Fokus auf Übersichtlichkeit und verlässlichere Statusführung.
+
+
+## NYXO 1.19 (versionCode 20)
+- Debug-Protokolle speichern eingehende Absender und Nachrichtentexte nur noch pseudonymisiert.
+- Die Pseudonymisierung greift bereits beim Eingang in die Protokollierung und damit vor Speicherung in den exportierbaren Debug-Einträgen sowie vor der Ausgabe des Nachrichteneingangs in Logcat.
+- Bestehende Aufgaben, Benachrichtigungsentscheidungen und Datenbankschema bleiben unverändert; es ist keine Datenbankmigration erforderlich.

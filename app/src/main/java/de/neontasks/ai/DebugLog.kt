@@ -31,6 +31,15 @@ object DebugLog {
             .getBoolean("debug_verbose_payloads", false)
 
     fun startMessage(context: Context, traceId: String, source: String, sender: String, message: String) {
+        // Debug logs are exportable and therefore must not become a second copy of
+        // the user's private inbox. Keep useful context, but pseudonymize the sender
+        // and message before either SharedPreferences or Logcat receives them.
+        val logPrivacy = LocalPseudonymizer(
+            enabled = true,
+            knownPrivateValues = listOf(sender to "ABSENDER")
+        )
+        val safeSender = logPrivacy.anonymize(sender).take(160)
+        val safeMessage = logPrivacy.anonymize(message).take(6000)
         synchronized(this) {
             val prefs = prefs(context)
             val array = readArray(prefs.getString(LOG_KEY, "[]"))
@@ -39,8 +48,8 @@ object DebugLog {
                 val entry = JSONObject()
                     .put("traceId", traceId)
                     .put("source", source)
-                    .put("sender", sender)
-                    .put("message", message.take(6000))
+                    .put("sender", safeSender)
+                    .put("message", safeMessage)
                     .put("timestamp", System.currentTimeMillis())
                     .put("status", "Wird verarbeitet")
                     .put("details", JSONArray())
@@ -49,7 +58,7 @@ object DebugLog {
                 prefs.edit().putString(LOG_KEY, array.toString()).apply()
             }
         }
-        write(context, "MESSAGE_RECEIVED", "TRACE_ID=$traceId | $source | Absender=${sender.ifBlank { "unbekannt" }}")
+        write(context, "MESSAGE_RECEIVED", "TRACE_ID=$traceId | $source | Absender=${safeSender.ifBlank { "unbekannt" }}")
     }
 
     fun write(context: Context, tag: String, message: String) {
