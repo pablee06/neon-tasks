@@ -32,7 +32,7 @@ object CalendarEventManager {
     }
 
     private fun calendarCanEdit(context: Context, calendarId: Long): Boolean {
-        val projection = arrayOf(CalendarContract.Calendars.ACCESS_LEVEL)
+        val projection: Array<String> = arrayOf(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
         context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, "${CalendarContract.Calendars._ID}=?", arrayOf(calendarId.toString()), null)?.use { c ->
             if (!c.moveToFirst()) return false
             return c.getInt(0) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
@@ -54,6 +54,25 @@ object CalendarEventManager {
         readUpcoming(context).distinctBy { it.id }.filter { isSingleEditableEvent(context, it.id) }.take(100).forEach { event ->
             put(JSONObject().put("event_id", event.id).put("title", event.title).put("start_epoch_ms", event.begin).put("end_epoch_ms", event.end).put("location", event.location))
         }
+    }
+
+    /**
+     * Bestätigt einen von NYXO vorgeschlagenen Kalenderänderungs-Kandidaten.
+     * Es werden ausschließlich bereits vorhandene, zuvor analysierte Einzeltermine geändert.
+     */
+    fun createFromCandidate(context: Context, candidate: JSONObject, source: String, sender: String): Boolean {
+        val eventId = candidate.optLong("event_id", -1L)
+        if (eventId <= 0L) {
+            DebugLog.write(context, "CALENDAR_CANDIDATE_REJECTED", "Ungültige event_id | source=$source")
+            return false
+        }
+        val changed = update(context, eventId, candidate)
+        DebugLog.write(
+            context,
+            if (changed) "CALENDAR_CANDIDATE_CONFIRMED" else "CALENDAR_CANDIDATE_NOT_APPLIED",
+            "eventId=$eventId | source=$source | sender=${sender.take(120)}"
+        )
+        return changed
     }
 
     fun update(context: Context, eventId: Long, candidate: JSONObject): Boolean {
