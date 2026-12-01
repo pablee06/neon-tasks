@@ -186,6 +186,18 @@ class MainActivity : ComponentActivity() {
                                     hasPermission = calendarPermission,
                                     onRequestPermission = { calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
                                 )
+                                3 -> KIZentraleScreen(
+                                    tasks = tasks,
+                                    logs = logs,
+                                    hasApiKey = geminiKey.isNotBlank(),
+                                    selectedModel = GeminiTaskAnalyzer.selectedModel(this@MainActivity),
+                                    gmailEnabled = gmailEnabled,
+                                    whatsappEnabled = whatsappEnabled,
+                                    smsEnabled = smsEnabled,
+                                    pseudonymizationEnabled = privacyPseudonymsEnabled,
+                                    onRefresh = { logs = DebugLog.readMessages(this@MainActivity) },
+                                    onOpenSystem = { selectedTab = 4; logs = DebugLog.readMessages(this@MainActivity) }
+                                )
                                 else -> SettingsScreen(
                                     context = this@MainActivity,
                                     rules = rules,
@@ -232,8 +244,8 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val navItems = listOf("Aufgaben", "Plan", "Kalender", "System")
-                            val navSymbols = listOf("⌂", "◷", "▦", "⚙")
+                            val navItems = listOf("Aufgaben", "Plan", "Kalender", "KI", "System")
+                            val navSymbols = listOf("⌂", "◷", "▦", "✦", "⚙")
                             navItems.forEachIndexed { index, label ->
                                 val active = selectedTab == index
                                 Column(
@@ -241,7 +253,7 @@ class MainActivity : ComponentActivity() {
                                         .background(if (active) Color(0xFF1A3549) else Color.Transparent)
                                         .clickable {
                                             selectedTab = index
-                                            if (index == 3) logs = DebugLog.readMessages(this@MainActivity)
+                                            if (index == 3 || index == 4) logs = DebugLog.readMessages(this@MainActivity)
                                         }.padding(vertical = 7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(2.dp)

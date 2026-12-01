@@ -4,7 +4,10 @@ Android/Kotlin-Aufgabenverwaltung mit optionaler Gemini-Nachrichtenanalyse.
 
 ## Tabs
 - **Aufgaben**: normale To-do-Verwaltung, Aufgaben hinzufügen, abhaken und löschen.
-- **Einstellungen**: Gemini API-Key, Quellen-Schalter, Benachrichtigungszugriff und Debugprotokoll.
+- **Plan**: lokale Übersicht und Sortierung offener Aufgaben.
+- **Kalender**: Kalenderansicht und Kalenderintegration.
+- **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus und letzte KI-Verarbeitungsvorgänge.
+- **System**: Gemini API-Key, Quellen-Schalter, Benachrichtigungszugriff und technische Einstellungen.
 
 ## Debugprotokoll
 In Einstellungen kann die ausführliche Protokollierung eingeschaltet werden. Dann werden der tatsächlich gesendete Gemini-Request-Body (einschließlich Nachrichtentext) und die rohe Antwort lokal auf dem Gerät protokolliert. Ohne diese Option werden nur Metadaten protokolliert. Der API-Key wird nie geloggt. Die Logs können in der App angesehen, aktualisiert und gelöscht werden.
@@ -90,3 +93,12 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Plan-, Kalender- und Einstellungen-Ansichten an die neue Farbwelt angepasst.
 - Android-Startbildschirm-Widget optisch an das NYXO-Design angepasst.
 - Bestehende Datenbank-, Aufgaben-, Gemini-, Benachrichtigungs-, Kalender-, Regel- und Widget-Aktionen bleiben erhalten.
+
+
+## Version 1.16 (versionCode 17)
+- Neuer eigener Tab **KI-Zentrale** als Dashboard für den KI-Status und die Nachrichtenverarbeitung.
+- Zeigt an, ob ein Gemini-API-Key hinterlegt ist, welches Modell ausgewählt ist und ob mindestens eine Nachrichtenquelle aktiviert wurde.
+- Übersicht über erfolgreiche Verarbeitungen, Fehler, laufende Vorgänge sowie offene und erledigte Aufgaben.
+- WhatsApp-, Gmail- und SMS-Quellen sowie der Status der lokalen Pseudonymisierung werden sichtbar dargestellt.
+- Die letzten zwölf KI-/Systemvorgänge können direkt in der KI-Zentrale aufgeklappt werden, einschließlich Nachrichtentext, Trace-ID und technischer Details.
+- Der bisherige Einstellungsbereich bleibt als **System** erhalten. Datenbank und bestehende Aufgaben bleiben unverändert.
