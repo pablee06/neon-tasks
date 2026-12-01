@@ -328,12 +328,12 @@ private fun PlanScreen(tasks: List<Task>) {
     val unknownCount = openTasks.count { it.estimatedDurationMinutes == null }
     val homeTasks = openTasks.filter { it.doableFromHome == true }
     val quickTasks = openTasks.filter { (it.estimatedDurationMinutes ?: Int.MAX_VALUE) <= 30 }
-    val today = java.time.LocalDate.now().toString()
+    val today = java.time.LocalDate.now()
     val ordered = openTasks.sortedWith(compareBy<Task>(
         { task -> when {
             task.dueDate == null -> 2
             task.dueDate <= today -> 0
-            task.dueDate <= today.plusDays(2) -> 1
+            task.dueDate <= today.plusDays(2).toString() -> 1
             else -> 2
         } },
         { it.dueDate ?: "9999-12-31" },
