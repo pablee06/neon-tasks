@@ -74,3 +74,11 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Unklare Änderungen erzeugen eine Rückfrage-Benachrichtigung, statt stillschweigend etwas zu verändern.
 - Aufgabenprioritäten werden von Gemini nicht mehr ausgewertet oder gespeichert. Das alte Datenbankfeld bleibt ausschließlich erhalten, damit bestehende Installationen ohne Datenverlust aktualisiert werden können.
 - Versionsnummer: 1.11 (VersionCode 12).
+
+
+## Version 1.14 (versionCode 15)
+
+- Entfernt: Erkennung ausgehender WhatsApp-Nachrichten über Android-Bedienungshilfen. Der AccessibilityService, seine Manifest-Registrierung, Konfiguration und Einstellung wurden entfernt. Eine alte gespeicherte Aktivierung wird beim Start gelöscht.
+- Bleibt erhalten: Eingehende WhatsApp-Nachrichten über Android-Benachrichtigungen sowie Gmail- und SMS-Erkennung.
+- Neuer Tab **Plan**: lokale Übersicht offener Aufgaben mit geschätztem Zeitaufwand, Aufgaben für kurze Zeitfenster, zuhause machbaren Aufgaben und einer transparenten Reihenfolge nach Frist und Dauer. Der Plan erstellt keine erfundenen Kalendertermine.
+- Bestehende Datenbankstruktur und vorhandene Aufgaben bleiben unverändert.

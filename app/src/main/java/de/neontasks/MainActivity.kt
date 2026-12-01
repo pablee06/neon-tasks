@@ -75,7 +75,9 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { getSharedPreferences("neon_ai_settings", MODE_PRIVATE) }
             var gmailEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_Gmail", true)) }
             var whatsappEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_WhatsApp", true)) }
-            var whatsappOutgoingEnabled by remember { mutableStateOf(prefs.getBoolean("whatsapp_outgoing_accessibility_enabled", false)) }
+            // The outgoing WhatsApp accessibility experiment was removed in NYXO 1.14.
+            // Clear the legacy preference so no stale setting remains enabled.
+            LaunchedEffect(Unit) { prefs.edit().remove("whatsapp_outgoing_accessibility_enabled").apply() }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
             var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
             var privacyPseudonymsEnabled by remember { mutableStateOf(prefs.getBoolean("privacy_pseudonyms_enabled", true)) }
@@ -96,9 +98,10 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(12.dp))
                         TabRow(selectedTabIndex = selectedTab, containerColor = Panel, contentColor = Cyan) {
                             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Aufgaben") })
-                            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Kalender") })
-                            Tab(selected = selectedTab == 2, onClick = {
-                                selectedTab = 2
+                            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Plan") })
+                            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Kalender") })
+                            Tab(selected = selectedTab == 3, onClick = {
+                                selectedTab = 3
                                 logs = DebugLog.readMessages(this@MainActivity)
                             }, text = { Text("Einstellungen") })
                         }
@@ -148,6 +151,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         } else if (selectedTab == 1) {
+                            PlanScreen(tasks = tasks)
+                        } else if (selectedTab == 2) {
                             CalendarScreen(
                                 context = this@MainActivity,
                                 tasks = tasks,
@@ -182,8 +187,6 @@ class MainActivity : ComponentActivity() {
                                 onGmailChange = { gmailEnabled = it; prefs.edit().putBoolean("enabled_Gmail", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Gmail aktiviert=$it") },
                                 whatsappEnabled = whatsappEnabled,
                                 onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
-                                whatsappOutgoingEnabled = whatsappOutgoingEnabled,
-                                onWhatsappOutgoingChange = { whatsappOutgoingEnabled = it; prefs.edit().putBoolean("whatsapp_outgoing_accessibility_enabled", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp-Erkennung gesendeter Nachrichten aktiviert=$it") },
                                 smsEnabled = smsEnabled,
                                 onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
                                 verboseLogs = verboseLogs,
@@ -319,6 +322,92 @@ private fun TasksScreen(
 }
 
 @Composable
+private fun PlanScreen(tasks: List<Task>) {
+    val openTasks = tasks.filter { !it.done }
+    val knownMinutes = openTasks.mapNotNull { it.estimatedDurationMinutes }.sum()
+    val unknownCount = openTasks.count { it.estimatedDurationMinutes == null }
+    val homeTasks = openTasks.filter { it.doableFromHome == true }
+    val quickTasks = openTasks.filter { (it.estimatedDurationMinutes ?: Int.MAX_VALUE) <= 30 }
+    val today = java.time.LocalDate.now().toString()
+    val ordered = openTasks.sortedWith(compareBy<Task>(
+        { task -> when {
+            task.dueDate == null -> 2
+            task.dueDate <= today -> 0
+            task.dueDate <= today.plusDays(2) -> 1
+            else -> 2
+        } },
+        { it.dueDate ?: "9999-12-31" },
+        { it.estimatedDurationMinutes ?: Int.MAX_VALUE },
+        { it.createdAt }
+    ))
+    Column(Modifier.fillMaxSize()) {
+        Text("DAILY PLANNER", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlanMetric("OFFEN", openTasks.size.toString(), Modifier.weight(1f))
+            PlanMetric("GESCHÄTZT", if (unknownCount == openTasks.size && openTasks.isNotEmpty()) "n. a." else if (knownMinutes >= 60) "${knownMinutes / 60} h ${knownMinutes % 60} m" else "$knownMinutes min", Modifier.weight(1f))
+            PlanMetric("ZUHAUSE", homeTasks.size.toString(), Modifier.weight(1f))
+        }
+        if (unknownCount > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text("Bei $unknownCount ${if (unknownCount == 1) "Aufgabe fehlt" else "Aufgaben fehlen"} noch Zeitschätzungen. Diese werden nicht künstlich ergänzt.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("GUT FÜR ZWISCHENDURCH", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (quickTasks.isEmpty()) Text("Keine offenen Aufgaben mit höchstens 30 Minuten Schätzung.", color = Muted, fontSize = 11.sp)
+                else quickTasks.take(4).forEach { Text("• ${it.title} · ${it.estimatedDurationMinutes} min", color = Color.White, fontSize = 11.sp) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("VON ZUHAUSE MACHBAR", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (homeTasks.isEmpty()) Text("Keine Aufgaben sind als zuhause machbar markiert.", color = Muted, fontSize = 11.sp)
+                else homeTasks.take(4).forEach { Text("• ${it.title}", color = Color.White, fontSize = 11.sp) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("EMPFOHLENE REIHENFOLGE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Fristen zuerst, danach kurze Aufgaben. Unbekannte Angaben bleiben unbekannt.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(6.dp))
+        if (ordered.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Alles erledigt. Ungewöhnlich effizient.", color = Muted) }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(ordered, key = { it.id }) { task ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(task.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            val meta = buildList {
+                                add(task.category)
+                                task.estimatedDurationMinutes?.let { add("${it} min") }
+                                if (task.effort != "unbekannt") add("Aufwand ${task.effort}")
+                                task.dueDate?.let { add("Frist $it") }
+                                if (task.doableFromHome == true) add("Zuhause")
+                            }
+                            Text(meta.joinToString(" · "), color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, color = Muted, fontSize = 9.sp)
+            Text(value, color = Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     context: ComponentActivity,
     rules: List<AutomationRule>,
@@ -337,8 +426,6 @@ private fun SettingsScreen(
     onGmailChange: (Boolean) -> Unit,
     whatsappEnabled: Boolean,
     onWhatsappChange: (Boolean) -> Unit,
-    whatsappOutgoingEnabled: Boolean,
-    onWhatsappOutgoingChange: (Boolean) -> Unit,
     smsEnabled: Boolean,
     onSmsChange: (Boolean) -> Unit,
     verboseLogs: Boolean,
@@ -439,11 +526,6 @@ private fun SettingsScreen(
                 Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
-                SettingSwitch("Eigene WhatsApp-Nachrichten erkennen", whatsappOutgoingEnabled, onWhatsappOutgoingChange)
-                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Bedienungshilfen für gesendete Nachrichten öffnen")
-                }
-                Text("Für eigene Nachrichten benötigt NYXO zusätzlich den Bedienungshilfen-Zugriff. Er funktioniert nur, wenn ein WhatsApp-Chat sichtbar ist und WhatsApp die eigene Nachricht eindeutig als gesendet kennzeichnet. Versteckte Chats und Nachrichten bei geschlossener App können damit nicht zuverlässig gelesen werden. Eingehende Nachrichten werden weiterhin über den Benachrichtigungszugriff erkannt.", color = Color(0xFFFFC66D), fontSize = 10.sp)
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Android-Benachrichtigungszugriff öffnen")
                 }
