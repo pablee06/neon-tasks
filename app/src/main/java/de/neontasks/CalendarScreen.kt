@@ -49,28 +49,29 @@ fun CalendarScreen(context: Context, tasks: List<Task>, hasPermission: Boolean, 
         (taskRows + events.map { ScheduleRow(it.begin, it.title, if (it.location.isBlank()) "Kalendertermin" else "Kalender · ${it.location}", false) }).sortedBy { it.time }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("KALENDER & PLANUNG", color = Color(0xFF35E5FF), fontSize = 12.sp)
-        Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF9AA5B8), fontSize = 11.sp)
+        Text("DEIN ZEITFENSTER", color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("Alles zur richtigen Zeit.", color = Color.White, fontSize = 27.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF91A4BD), fontSize = 11.sp)
         if (!hasPermission) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141824)), shape = RoundedCornerShape(16.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kalender noch nicht verbunden", color = Color.White)
-                    Text("NYXO kann deine Termine lesen und vorgeschlagene Änderungen nach deiner ausdrücklichen Bestätigung übernehmen. Ohne Bestätigung wird nichts verändert.", color = Color(0xFF9AA5B8), fontSize = 11.sp)
+                    Text("NYXO kann deine Termine lesen und vorgeschlagene Änderungen nach deiner ausdrücklichen Bestätigung übernehmen. Ohne Bestätigung wird nichts verändert.", color = Color(0xFF91A4BD), fontSize = 11.sp)
                     Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) { Text("Android-Kalender verbinden (Lesen & Ändern)") }
                 }
             }
-        } else if (loading) Text("Kalender wird geladen …", color = Color(0xFF9AA5B8))
+        } else if (loading) Text("Kalender wird geladen …", color = Color(0xFF91A4BD))
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF8585), fontSize = 11.sp)
-        if (hasPermission && !loading && rows.isEmpty()) Text("In den nächsten 30 Tagen wurden keine Termine oder datierten Aufgaben gefunden.", color = Color(0xFF9AA5B8), fontSize = 12.sp)
+        if (hasPermission && !loading && rows.isEmpty()) Text("In den nächsten 30 Tagen wurden keine Termine oder datierten Aufgaben gefunden.", color = Color(0xFF91A4BD), fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             items(rows) { row ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141824)), shape = RoundedCornerShape(12.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (row.isTask) "◆" else "◷", color = if (row.isTask) Color(0xFF35E5FF) else Color(0xFFB45CFF))
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (row.isTask) "◆" else "◷", color = if (row.isTask) Color(0xFF48DDF5) else Color(0xFFAA83FF))
                         Column(Modifier.weight(1f)) {
                             Text(row.title, color = Color.White, fontSize = 13.sp)
-                            Text(row.detail, color = Color(0xFF9AA5B8), fontSize = 10.sp)
-                            Text(formatter.format(Date(row.time)), color = Color(0xFF35E5FF), fontSize = 10.sp)
+                            Text(row.detail, color = Color(0xFF91A4BD), fontSize = 10.sp)
+                            Text(formatter.format(Date(row.time)), color = Color(0xFF48DDF5), fontSize = 10.sp)
                         }
                     }
                 }

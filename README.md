@@ -82,3 +82,11 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Bleibt erhalten: Eingehende WhatsApp-Nachrichten über Android-Benachrichtigungen sowie Gmail- und SMS-Erkennung.
 - Neuer Tab **Plan**: lokale Übersicht offener Aufgaben mit geschätztem Zeitaufwand, Aufgaben für kurze Zeitfenster, zuhause machbaren Aufgaben und einer transparenten Reihenfolge nach Frist und Dauer. Der Plan erstellt keine erfundenen Kalendertermine.
 - Bestehende Datenbankstruktur und vorhandene Aufgaben bleiben unverändert.
+
+## Version 1.15 (versionCode 16)
+- Neues NYXO-Designsystem mit dunklem Navy-Hintergrund, Cyan-/Violett-Akzenten und zurückhaltenden Glass-/Glow-Elementen.
+- Neue System-Kopfzeile und untere Navigation für Aufgaben, Plan, Kalender und System.
+- Aufgabenübersicht mit hervorgehobenem Tagesfortschritt, Schnell-Erfassung, klareren Aufgaben-Karten und verbessertem Leerzustand.
+- Plan-, Kalender- und Einstellungen-Ansichten an die neue Farbwelt angepasst.
+- Android-Startbildschirm-Widget optisch an das NYXO-Design angepasst.
+- Bestehende Datenbank-, Aufgaben-, Gemini-, Benachrichtigungs-, Kalender-, Regel- und Widget-Aktionen bleiben erhalten.

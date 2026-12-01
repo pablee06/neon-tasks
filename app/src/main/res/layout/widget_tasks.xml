@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="10dp"
-    android:background="#10121B"
+    android:padding="12dp"
+    android:background="@drawable/nyxo_widget_background"
     android:clickable="true"
     android:focusable="true">
 
@@ -13,8 +13,8 @@
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="NYXO  /  TODAY"
-        android:textColor="#42DFFF"
+        android:text="NYXO  /  DEIN TAG"
+        android:textColor="#48DDF5"
         android:textStyle="bold"
         android:fontFamily="sans-serif-condensed"
         android:letterSpacing="0.12"

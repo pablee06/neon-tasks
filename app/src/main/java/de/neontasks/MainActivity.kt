@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -42,15 +46,20 @@ import androidx.core.content.ContextCompat
 import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 
-private val Background = Color(0xFF090B12)
-private val Panel = Color(0xFF141824)
-private val Cyan = Color(0xFF35E5FF)
-private val Purple = Color(0xFFB45CFF)
-private val Muted = Color(0xFF9AA5B8)
+private val Background = Color(0xFF070B14)
+private val Panel = Color(0xFF101A2A)
+private val PanelRaised = Color(0xFF152338)
+private val Cyan = Color(0xFF48DDF5)
+private val Purple = Color(0xFFAA83FF)
+private val Muted = Color(0xFF91A4BD)
+private val Line = Color(0xFF26384F)
+private val Success = Color(0xFF64E0B0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(7, 11, 20)
+        window.navigationBarColor = android.graphics.Color.rgb(7, 11, 20)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4101)
         }
@@ -90,115 +99,157 @@ class MainActivity : ComponentActivity() {
                 surface = Panel, onBackground = Color.White, onSurface = Color.White
             )) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Background) {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text("NYXO", color = Cyan, fontSize = 29.sp, fontWeight = FontWeight.Black,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                            letterSpacing = 3.sp)
-                        Text("// PERSONAL TASK SYSTEM", color = Muted, fontSize = 11.sp)
-                        Spacer(Modifier.height(12.dp))
-                        TabRow(selectedTabIndex = selectedTab, containerColor = Panel, contentColor = Cyan) {
-                            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Aufgaben") })
-                            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Plan") })
-                            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Kalender") })
-                            Tab(selected = selectedTab == 3, onClick = {
-                                selectedTab = 3
-                                logs = DebugLog.readMessages(this@MainActivity)
-                            }, text = { Text("Einstellungen") })
+                    Column(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color(0xFF0B1423), Background, Color(0xFF080C15)))
+                        ).padding(horizontal = 18.dp)
+                    ) {
+                        // Compact system header. The main navigation stays at the bottom
+                        // so the content area remains focused and thumb-friendly.
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(42.dp).background(
+                                    Brush.linearGradient(listOf(Color(0xFF1D5870), Color(0xFF39265F))),
+                                    RoundedCornerShape(14.dp)
+                                ), contentAlignment = Alignment.Center
+                            ) {
+                                Text("N", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("NYXO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                                Text("PERSONAL INTELLIGENCE", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            }
+                            Row(
+                                Modifier.border(1.dp, Success.copy(alpha = 0.28f), RoundedCornerShape(50)).background(
+                                    Success.copy(alpha = 0.08f), RoundedCornerShape(50)
+                                ).padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
+                                Text("SYSTEM AKTIV", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                            }
                         }
-                        Spacer(Modifier.height(12.dp))
 
-                        if (selectedTab == 0) {
-                            TasksScreen(
-                                tasks = tasks,
-                                input = input,
-                                onInputChange = { input = it },
-                                onAdd = {
-                                    val title = input.trim()
-                                    if (title.isNotEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (selectedTab) {
+                                0 -> TasksScreen(
+                                    tasks = tasks,
+                                    input = input,
+                                    onInputChange = { input = it },
+                                    onAdd = {
+                                        val title = input.trim()
+                                        if (title.isNotEmpty()) {
+                                            scope.launch {
+                                                try {
+                                                    dao.insert(Task(title = title))
+                                                    DebugLog.write(this@MainActivity, "TASK", "Manuelle Aufgabe erstellt: $title")
+                                                    TasksWidgetProvider.refresh(this@MainActivity)
+                                                } catch (e: Exception) {
+                                                    DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Aufgabe konnte nicht erstellt werden: ${e.message}")
+                                                }
+                                            }
+                                            input = ""
+                                        }
+                                    },
+                                    onToggle = { task, checked ->
                                         scope.launch {
                                             try {
-                                                dao.insert(Task(title = title))
-                                                DebugLog.write(this@MainActivity, "TASK", "Manuelle Aufgabe erstellt: $title")
+                                                val changed = dao.setDone(task.id, checked)
+                                                DebugLog.write(this@MainActivity, "TASK_STATUS", "Aufgabe ${task.id} '${task.title}' -> done=$checked | DB-Zeilen=$changed")
                                                 TasksWidgetProvider.refresh(this@MainActivity)
                                             } catch (e: Exception) {
-                                                DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Aufgabe konnte nicht erstellt werden: ${e.message}")
+                                                DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Statusänderung für Aufgabe ${task.id} fehlgeschlagen: ${e.message}\n${e.stackTraceToString()}")
                                             }
                                         }
-                                        input = ""
-                                    }
-                                },
-                                onToggle = { task, checked ->
-                                    scope.launch {
-                                        try {
-                                            val changed = dao.setDone(task.id, checked)
-                                            DebugLog.write(this@MainActivity, "TASK_STATUS", "Aufgabe ${task.id} '${task.title}' -> done=$checked | DB-Zeilen=$changed")
-                                            TasksWidgetProvider.refresh(this@MainActivity)
-                                        } catch (e: Exception) {
-                                            DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Statusänderung für Aufgabe ${task.id} fehlgeschlagen: ${e.message}\n${e.stackTraceToString()}")
+                                    },
+                                    onDelete = { task ->
+                                        scope.launch {
+                                            try {
+                                                dao.delete(task.id)
+                                                DebugLog.write(this@MainActivity, "TASK", "Aufgabe gelöscht: ${task.id} ${task.title}")
+                                                TasksWidgetProvider.refresh(this@MainActivity)
+                                            } catch (e: Exception) {
+                                                DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Löschen fehlgeschlagen: ${e.message}")
+                                            }
                                         }
                                     }
-                                },
-                                onDelete = { task ->
-                                    scope.launch {
+                                )
+                                1 -> PlanScreen(tasks = tasks)
+                                2 -> CalendarScreen(
+                                    context = this@MainActivity,
+                                    tasks = tasks,
+                                    hasPermission = calendarPermission,
+                                    onRequestPermission = { calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
+                                )
+                                else -> SettingsScreen(
+                                    context = this@MainActivity,
+                                    rules = rules,
+                                    onAddRule = { phrase, action -> scope.launch { database.automationRuleDao().insert(AutomationRule(phrase = phrase, action = action)); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_ADDED", "Phrase=$phrase | Aktion=$action") } },
+                                    onDeleteRule = { rule -> scope.launch { database.automationRuleDao().delete(rule); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_DELETED", "Regel=${rule.id}") } },
+                                    remindersEnabled = remindersEnabled,
+                                    onRemindersChange = { enabled -> remindersEnabled = enabled; prefs.edit().putBoolean("smart_reminders_enabled", enabled).apply(); if (enabled) ReminderWorker.schedule(this@MainActivity) else ReminderWorker.cancel(this@MainActivity) },
+                                    privacyPseudonymsEnabled = privacyPseudonymsEnabled,
+                                    onPrivacyPseudonymsChange = { enabled -> privacyPseudonymsEnabled = enabled; prefs.edit().putBoolean("privacy_pseudonyms_enabled", enabled).apply(); DebugLog.write(this@MainActivity, "PRIVACY_SETTINGS", "Pseudonymisierung=${if (enabled) "aktiviert" else "deaktiviert"}") },
+                                    onClearMemory = { scope.launch { database.conversationMemoryDao().clearAll(); DebugLog.write(this@MainActivity, "CONVERSATION_MEMORY_CLEARED", "Gesprächsgedächtnis manuell gelöscht") } },
+                                    geminiKey = geminiKey,
+                                    onKeyChange = { geminiKey = it; keySaved = false },
+                                    keySaved = keySaved,
+                                    onSaveKey = {
                                         try {
-                                            dao.delete(task.id)
-                                            DebugLog.write(this@MainActivity, "TASK", "Aufgabe gelöscht: ${task.id} ${task.title}")
-                                            TasksWidgetProvider.refresh(this@MainActivity)
+                                            SecureKeyStore.save(this@MainActivity, geminiKey.trim())
+                                            keySaved = true
+                                            DebugLog.write(this@MainActivity, "SETTINGS", if (geminiKey.isBlank()) "Gemini API-Key entfernt" else "Gemini API-Key verschlüsselt gespeichert (Wert wird nie protokolliert)")
                                         } catch (e: Exception) {
-                                            DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Löschen fehlgeschlagen: ${e.message}")
+                                            keySaved = false
+                                            DebugLog.write(this@MainActivity, "KEY_ERROR", "API-Key konnte nicht gespeichert werden: ${e.javaClass.simpleName}: ${e.message}")
                                         }
-                                    }
+                                    },
+                                    gmailEnabled = gmailEnabled,
+                                    onGmailChange = { gmailEnabled = it; prefs.edit().putBoolean("enabled_Gmail", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Gmail aktiviert=$it") },
+                                    whatsappEnabled = whatsappEnabled,
+                                    onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
+                                    smsEnabled = smsEnabled,
+                                    onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
+                                    verboseLogs = verboseLogs,
+                                    onVerboseLogsChange = { verboseLogs = it; prefs.edit().putBoolean("debug_verbose_payloads", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Ausführliche Payload-Protokollierung=$it") },
+                                    logs = logs,
+                                    onRefreshLogs = { logs = DebugLog.readMessages(this@MainActivity) },
+                                    onClearLogs = { DebugLog.clear(this@MainActivity); logs = DebugLog.readMessages(this@MainActivity) }
+                                )
+                            }
+                        }
+
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)
+                                .background(Color(0xFF101A2A).copy(alpha = 0.96f), RoundedCornerShape(22.dp))
+                                .border(1.dp, Line.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 5.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val navItems = listOf("Aufgaben", "Plan", "Kalender", "System")
+                            val navSymbols = listOf("⌂", "◷", "▦", "⚙")
+                            navItems.forEachIndexed { index, label ->
+                                val active = selectedTab == index
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                        .background(if (active) Color(0xFF1A3549) else Color.Transparent)
+                                        .clickable {
+                                            selectedTab = index
+                                            if (index == 3) logs = DebugLog.readMessages(this@MainActivity)
+                                        }.padding(vertical = 7.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(navSymbols[index], color = if (active) Cyan else Muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    Text(label, color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                                 }
-                            )
-                        } else if (selectedTab == 1) {
-                            PlanScreen(tasks = tasks)
-                        } else if (selectedTab == 2) {
-                            CalendarScreen(
-                                context = this@MainActivity,
-                                tasks = tasks,
-                                hasPermission = calendarPermission,
-                                onRequestPermission = { calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
-                            )
-                        } else {
-                            SettingsScreen(
-                                context = this@MainActivity,
-                                rules = rules,
-                                onAddRule = { phrase, action -> scope.launch { database.automationRuleDao().insert(AutomationRule(phrase = phrase, action = action)); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_ADDED", "Phrase=$phrase | Aktion=$action") } },
-                                onDeleteRule = { rule -> scope.launch { database.automationRuleDao().delete(rule); DebugLog.write(this@MainActivity, "AUTOMATION_RULE_DELETED", "Regel=${rule.id}") } },
-                                remindersEnabled = remindersEnabled,
-                                onRemindersChange = { enabled -> remindersEnabled = enabled; prefs.edit().putBoolean("smart_reminders_enabled", enabled).apply(); if (enabled) ReminderWorker.schedule(this@MainActivity) else ReminderWorker.cancel(this@MainActivity) },
-                                privacyPseudonymsEnabled = privacyPseudonymsEnabled,
-                                onPrivacyPseudonymsChange = { enabled -> privacyPseudonymsEnabled = enabled; prefs.edit().putBoolean("privacy_pseudonyms_enabled", enabled).apply(); DebugLog.write(this@MainActivity, "PRIVACY_SETTINGS", "Pseudonymisierung=${if (enabled) "aktiviert" else "deaktiviert"}") },
-                                onClearMemory = { scope.launch { database.conversationMemoryDao().clearAll(); DebugLog.write(this@MainActivity, "CONVERSATION_MEMORY_CLEARED", "Gesprächsgedächtnis manuell gelöscht") } },
-                                geminiKey = geminiKey,
-                                onKeyChange = { geminiKey = it; keySaved = false },
-                                keySaved = keySaved,
-                                onSaveKey = {
-                                    try {
-                                        SecureKeyStore.save(this@MainActivity, geminiKey.trim())
-                                        keySaved = true
-                                        DebugLog.write(this@MainActivity, "SETTINGS", if (geminiKey.isBlank()) "Gemini API-Key entfernt" else "Gemini API-Key verschlüsselt gespeichert (Wert wird nie protokolliert)")
-                                    } catch (e: Exception) {
-                                        keySaved = false
-                                        DebugLog.write(this@MainActivity, "KEY_ERROR", "API-Key konnte nicht gespeichert werden: ${e.javaClass.simpleName}: ${e.message}")
-                                    }
-                                },
-                                gmailEnabled = gmailEnabled,
-                                onGmailChange = { gmailEnabled = it; prefs.edit().putBoolean("enabled_Gmail", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Gmail aktiviert=$it") },
-                                whatsappEnabled = whatsappEnabled,
-                                onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
-                                smsEnabled = smsEnabled,
-                                onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
-                                verboseLogs = verboseLogs,
-                                onVerboseLogsChange = {
-                                    verboseLogs = it
-                                    prefs.edit().putBoolean("debug_verbose_payloads", it).apply()
-                                    DebugLog.write(this@MainActivity, "SETTINGS", "Ausführliche Payload-Protokollierung=$it")
-                                },
-                                logs = logs,
-                                onRefreshLogs = { logs = DebugLog.readMessages(this@MainActivity) },
-                                onClearLogs = { DebugLog.clear(this@MainActivity); logs = DebugLog.readMessages(this@MainActivity) }
-                            )
+                            }
                         }
                     }
                 }
@@ -217,103 +268,134 @@ private fun TasksScreen(
     onDelete: (Task) -> Unit
 ) {
     val done = tasks.count { it.done }
+    val open = tasks.size - done
     val taskById = tasks.associateBy { it.id }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     Column(Modifier.fillMaxSize()) {
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("FORTSCHRITT", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    Text("$done / ${tasks.size}", color = Cyan, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp), color = Cyan, trackColor = Color(0xFF303849))
-            }
+        Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("DEIN ÜBERBLICK", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text("Alles im Griff.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+            Text("Dein Alltag, sortiert an einem Ort.", color = Muted, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(12.dp)) {
-                Text("NEUE AUFGABE", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+
+        // Hero progress panel with a restrained cyan-violet glow.
+        Box(
+            Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Color(0xFF17384A), Color(0xFF202343), Color(0xFF171B2C))),
+                RoundedCornerShape(24.dp)
+            ).border(1.dp, Cyan.copy(alpha = 0.18f), RoundedCornerShape(24.dp)).padding(17.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = onInputChange,
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        placeholder = { Text("Was steht an?") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Cyan, unfocusedBorderColor = Muted,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                            cursorColor = Cyan
-                        )
-                    )
-                    IconButton(onClick = onAdd, enabled = input.isNotBlank()) {
-                        Icon(Icons.Default.Add, contentDescription = "Aufgabe hinzufügen", tint = Cyan)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("TAGESFORTSCHRITT", color = Color(0xFFB4C9DA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text(if (tasks.isEmpty()) "Starte mit deiner ersten Aufgabe" else if (open == 0) "Alles erledigt. Stark." else "$open Aufgaben warten auf dich" , color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(
+                        Modifier.size(68.dp).border(2.dp, Cyan.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+                            .background(Color(0xFF0D1D2D).copy(alpha = 0.65f), RoundedCornerShape(22.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                            Text("FERTIG", color = Cyan, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
                     }
                 }
+                LinearProgressIndicator(
+                    progress = { progress }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)),
+                    color = Cyan, trackColor = Color.White.copy(alpha = 0.13f)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(7.dp).background(Cyan, RoundedCornerShape(50)))
+                        Text("$open offen", color = Color(0xFFDCE8F3), fontSize = 10.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(7.dp).background(Success, RoundedCornerShape(50)))
+                        Text("$done erledigt", color = Color(0xFFDCE8F3), fontSize = 10.sp)
+                    }
+                    Text("${tasks.size} gesamt", color = Color(0xFF9FB5C9), fontSize = 10.sp)
+                }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("DEINE AUFGABEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${tasks.count { !it.done }} offen · $done erledigt", color = Muted, fontSize = 10.sp)
+
+        Spacer(Modifier.height(13.dp))
+        Row(
+            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("SCHNELL ERFASSEN", color = Purple, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                androidx.compose.material3.OutlinedTextField(
+                    value = input, onValueChange = onInputChange, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, placeholder = { Text("Was steht an?", color = Muted) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        cursorColor = Cyan, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent
+                    )
+                )
+            }
+            androidx.compose.material3.FilledIconButton(
+                onClick = onAdd, enabled = input.isNotBlank(),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Cyan, contentColor = Color(0xFF06111B), disabledContainerColor = Line, disabledContentColor = Muted),
+                modifier = Modifier.size(46.dp)
+            ) { Icon(Icons.Default.Add, contentDescription = "Aufgabe hinzufügen") }
         }
-        Spacer(Modifier.height(8.dp))
+
+        Spacer(Modifier.height(17.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("DEINE AUFGABEN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Prioritäten und Details auf einen Blick", color = Muted, fontSize = 10.sp)
+            }
+            Box(Modifier.background(Color(0xFF1B3043), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Text("$open AKTIV", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+            }
+        }
+        Spacer(Modifier.height(9.dp))
         if (tasks.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Noch keine Aufgaben. Das lässt sich ändern.", color = Muted)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(62.dp).background(PanelRaised, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                        Text("✦", color = Cyan, fontSize = 28.sp)
+                    }
+                    Text("Noch ist alles ruhig.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Erfasse oben deine erste Aufgabe.", color = Muted, fontSize = 11.sp)
+                }
             }
         } else {
-            // A bounded, weighted LazyColumn is important: the previous layout placed
-            // it in an unbounded Column, which could break scrolling/touch interaction.
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                 items(tasks, key = { it.id }) { task ->
                     val dependencies = task.dependsOnTaskIds.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { taskById[it] }
                     val blocked = !task.done && dependencies.any { !it.done }
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = task.done,
-                                onCheckedChange = { checked -> onToggle(task, checked) },
-                                enabled = !blocked,
-                                colors = CheckboxDefaults.colors(checkedColor = Cyan, uncheckedColor = Muted, disabledUncheckedColor = Muted.copy(alpha = 0.4f))
-                            )
-                            Column(Modifier.weight(1f).padding(vertical = 5.dp)) {
-                                Text(
-                                    task.title,
-                                    color = if (task.done) Muted else Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None
-                                )
-                                val details = buildList {
-                                    add(task.category)
-                                    task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
-                                    if (task.effort != "unbekannt") add("Aufwand: ${task.effort}")
-                                    if (task.energyLevel != "unbekannt") add("Energie: ${task.energyLevel}")
-                                    when (task.location) {
-                                        "zuhause" -> add("Zuhause")
-                                        "unterwegs" -> add("Unterwegs")
-                                        "arbeitsplatz" -> add("Arbeitsplatz")
-                                        "online" -> add("Online")
-                                    }
-                                    task.doableFromHome?.let { add(if (it) "Von zuhause möglich" else "Nicht von zuhause") }
-                                    if (task.source.isNotBlank()) add(task.source)
-                                    task.dueDate?.let { add("Fällig: $it") }
-                                }
-                                Text(details.joinToString(" · "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
-                                if (dependencies.isNotEmpty()) {
-                                    Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)
-                                }
-                                if (task.analysisReason.isNotBlank()) {
-                                    Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
-                                }
+                    Row(
+                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(17.dp)).border(1.dp, if (task.done) Line.copy(alpha = 0.45f) else Line, RoundedCornerShape(17.dp)).padding(horizontal = 9.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = task.done, onCheckedChange = { checked -> onToggle(task, checked) }, enabled = !blocked,
+                            colors = CheckboxDefaults.colors(checkedColor = Success, uncheckedColor = Color(0xFF7790AA), disabledUncheckedColor = Muted.copy(alpha = 0.35f))
+                        )
+                        Column(Modifier.weight(1f).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(task.title, color = if (task.done) Muted else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None)
+                            val details = buildList {
+                                add(task.category)
+                                task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
+                                if (task.effort != "unbekannt") add("Aufwand: ${task.effort}")
+                                if (task.energyLevel != "unbekannt") add("Energie: ${task.energyLevel}")
+                                when (task.location) { "zuhause" -> add("Zuhause"); "unterwegs" -> add("Unterwegs"); "arbeitsplatz" -> add("Arbeitsplatz"); "online" -> add("Online") }
+                                task.doableFromHome?.let { add(if (it) "Von zuhause möglich" else "Nicht von zuhause") }
+                                if (task.source.isNotBlank()) add(task.source)
+                                task.dueDate?.let { add("Fällig: $it") }
                             }
-                            IconButton(onClick = { onDelete(task) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted)
-                            }
+                            Text(details.joinToString("  ·  "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                            if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)
+                            if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
                         }
+                        IconButton(onClick = { onDelete(task) }) { Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted.copy(alpha = 0.75f)) }
                     }
                 }
             }
@@ -342,8 +424,9 @@ private fun PlanScreen(tasks: List<Task>) {
         { it.createdAt }
     ))
     Column(Modifier.fillMaxSize()) {
-        Text("DAILY PLANNER", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 10.sp)
+        Text("DEIN PLAN", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("Klarheit statt Chaos.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanMetric("OFFEN", openTasks.size.toString(), Modifier.weight(1f))
@@ -400,9 +483,9 @@ private fun PlanScreen(tasks: List<Task>) {
 
 @Composable
 private fun PlanMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(label, color = Muted, fontSize = 9.sp)
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text(value, color = Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -440,12 +523,12 @@ private fun SettingsScreen(
     var selectedModel by remember { mutableStateOf(GeminiTaskAnalyzer.selectedModel(context)) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
     var modelLoading by remember { mutableStateOf(false) }
-    var modelStatus by remember { mutableStateOf("Ausgewähltes Modell wird zuerst verwendet. Bei temporären Fehlern probiert NEON TASKS automatisch die anderen Modelle.") }
+    var modelStatus by remember { mutableStateOf("Ausgewähltes Modell wird zuerst verwendet. Bei temporären Fehlern probiert NYXO automatisch die anderen Modelle.") }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("NEON AI  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("NYXO INTELLIGENCE  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Gemini API-Key", color = Muted, fontSize = 11.sp)
                 OutlinedTextField(
                     value = geminiKey,
