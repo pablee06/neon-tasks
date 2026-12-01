@@ -223,7 +223,12 @@ object GeminiTaskAnalyzer {
                 val title = candidate.optString("title").trim()
                 if (title.isBlank() || title.equals("null", true)) continue
                 try {
-                    TaskNotifications.showConfirmation(context, candidate, source, sender, message, traceId, index)
+                    val decisionId = "$traceId-$index"
+                    database.pendingDecisionDao().insert(de.neontasks.data.PendingDecision(
+                        id = decisionId, source = source, sender = sender,
+                        message = message, candidateJson = candidate.toString()
+                    ))
+                    TaskNotifications.showConfirmation(context, candidate, source, sender, message, traceId, index, decisionId)
                     confirmationCount++
                 } catch (e: Exception) {
                     DebugLog.write(context, "TASK_CONFIRMATION_ERROR", "TRACE_ID=$traceId | ${e.javaClass.simpleName}: ${e.message}")

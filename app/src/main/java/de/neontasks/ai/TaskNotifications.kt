@@ -96,7 +96,8 @@ object TaskNotifications {
         sender: String,
         originalMessage: String,
         traceId: String,
-        index: Int
+        index: Int,
+        decisionId: String
     ) {
         val title = candidate.optString("title").trim().take(180)
         if (title.isBlank()) return
@@ -113,6 +114,7 @@ object TaskNotifications {
                 putExtra(TaskConfirmationReceiver.EXTRA_SENDER, sender)
                 putExtra(TaskConfirmationReceiver.EXTRA_MESSAGE, originalMessage)
                 putExtra(TaskConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+                putExtra(TaskConfirmationReceiver.EXTRA_DECISION_ID, decisionId)
             }
             return PendingIntent.getBroadcast(
                 context,
@@ -126,7 +128,15 @@ object TaskNotifications {
         val dismiss = actionIntent(TaskConfirmationReceiver.ACTION_DISMISS, notificationId * 2 + 1)
         val details = sourceLine(source, sender)
 
+        val openIntent = Intent(context, MainActivity::class.java)
+            .putExtra("open_decisions", true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val openPending = PendingIntent.getActivity(
+            context, notificationId, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = baseBuilder(context)
+            .setContentIntent(openPending)
             .setContentTitle("NYXO  ·  Aufgabe erkannt?")
             .setContentText(title)
             .setSubText(details)

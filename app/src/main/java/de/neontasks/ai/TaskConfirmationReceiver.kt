@@ -23,6 +23,12 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                     context.getSystemService(NotificationManager::class.java).cancel(notificationId)
                 }
                 val action = intent.action
+                val decisionId = intent.getStringExtra(EXTRA_DECISION_ID)
+                if (decisionId != null && (action == ACTION_CONFIRM || action == ACTION_DISMISS)) {
+                    AppDatabase.get(context).pendingDecisionDao().setStatus(
+                        decisionId, if (action == ACTION_CONFIRM) "ACCEPTED" else "IGNORED"
+                    )
+                }
                 if (action == ACTION_CONFIRM_CALENDAR) {
                     val candidate = JSONObject(intent.getStringExtra(EXTRA_CANDIDATE).orEmpty())
                     val eventId = candidate.optLong("event_id", -1L)
@@ -89,5 +95,6 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
         const val EXTRA_SENDER = "candidate_sender"
         const val EXTRA_MESSAGE = "candidate_message"
         const val EXTRA_NOTIFICATION_ID = "confirmation_notification_id"
+        const val EXTRA_DECISION_ID = "decision_id"
     }
 }

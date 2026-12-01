@@ -102,3 +102,10 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - WhatsApp-, Gmail- und SMS-Quellen sowie der Status der lokalen Pseudonymisierung werden sichtbar dargestellt.
 - Die letzten zwölf KI-/Systemvorgänge können direkt in der KI-Zentrale aufgeklappt werden, einschließlich Nachrichtentext, Trace-ID und technischer Details.
 - Der bisherige Einstellungsbereich bleibt als **System** erhalten. Datenbank und bestehende Aufgaben bleiben unverändert.
+
+
+## Version 1.17 (versionCode 18)
+- Neue Benachrichtigungszentrale mit den Bereichen Offen, Übernommen und Ignoriert.
+- Erkannte manuell zu bestätigende Aufgabenentscheidungen werden dauerhaft lokal gespeichert und bleiben nach dem Wegwischen der Android-Benachrichtigung verfügbar.
+- Aufgaben können in der App übernommen oder ignoriert werden; Android-Aktionsschaltflächen aktualisieren denselben Entscheidungsstatus.
+- Room-Datenbankmigration 7→8 ergänzt die Tabelle `pending_decisions`; vorhandene Aufgaben und Daten bleiben erhalten.

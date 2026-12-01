@@ -38,9 +38,13 @@ import de.neontasks.ai.DebugLog
 import de.neontasks.ai.MessageLogEntry
 import de.neontasks.ai.GeminiTaskAnalyzer
 import de.neontasks.ai.SecureKeyStore
+import de.neontasks.ai.TaskNotifications
 import de.neontasks.data.AppDatabase
 import de.neontasks.data.Task
 import de.neontasks.data.AutomationRule
+import de.neontasks.data.PendingDecision
+import org.json.JSONObject
+import java.security.MessageDigest
 import de.neontasks.ai.ReminderWorker
 import androidx.core.content.ContextCompat
 import de.neontasks.widget.TasksWidgetProvider
@@ -70,6 +74,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
+            val decisions by database.pendingDecisionDao().observeAll().collectAsState(initial = emptyList())
             var calendarPermission by remember { mutableStateOf(
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -77,7 +82,7 @@ class MainActivity : ComponentActivity() {
             val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
                 calendarPermission = grants[Manifest.permission.READ_CALENDAR] == true && grants[Manifest.permission.WRITE_CALENDAR] == true
             }
-            var selectedTab by remember { mutableIntStateOf(0) }
+            var selectedTab by remember { mutableIntStateOf(if (intent.getBooleanExtra("open_decisions", false)) 5 else 0) }
             var input by remember { mutableStateOf("") }
             var geminiKey by remember { mutableStateOf(SecureKeyStore.read(this@MainActivity).orEmpty()) }
             var keySaved by remember { mutableStateOf(false) }
@@ -198,6 +203,38 @@ class MainActivity : ComponentActivity() {
                                     onRefresh = { logs = DebugLog.readMessages(this@MainActivity) },
                                     onOpenSystem = { selectedTab = 4; logs = DebugLog.readMessages(this@MainActivity) }
                                 )
+                                5 -> BenachrichtigungszentraleScreen(
+                                    decisions = decisions,
+                                    onAccept = { decision ->
+                                        scope.launch {
+                                            try {
+                                                val candidate = JSONObject(decision.candidateJson)
+                                                val title = candidate.optString("title").trim().take(180)
+                                                if (title.isNotBlank()) {
+                                                    val dueDate = candidate.optString("due_date").takeIf { it.isNotBlank() && it != "null" }
+                                                    val identity = title.lowercase().replace(Regex("\\s+"), " ").trim() + "|" + (dueDate ?: "")
+                                                    val hash = MessageDigest.getInstance("SHA-256").digest("${decision.source}|${decision.sender}|${decision.message}|$identity".toByteArray()).joinToString("") { "%02x".format(it) }
+                                                    val category = candidate.optString("category", "Sonstiges").takeIf { it in setOf("Arbeit", "Privat", "Schule", "IT", "Einkauf", "Haushalt", "Gesundheit", "Finanzen", "Termine", "Sonstiges") } ?: "Sonstiges"
+                                                    val duration = candidate.optInt("estimated_duration_minutes", -1).takeIf { it in 1..10080 }
+                                                    val effort = candidate.optString("effort", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
+                                                    val location = candidate.optString("location", "unbekannt").lowercase().takeIf { it in setOf("zuhause", "unterwegs", "arbeitsplatz", "online", "unbekannt") } ?: "unbekannt"
+                                                    val home = if (candidate.has("doable_from_home") && !candidate.isNull("doable_from_home")) candidate.optBoolean("doable_from_home") else null
+                                                    val energy = candidate.optString("energy_level", "unbekannt").lowercase().takeIf { it in setOf("niedrig", "mittel", "hoch", "unbekannt") } ?: "unbekannt"
+                                                    val taskId = dao.insert(Task(title = title, source = decision.source, dueDate = dueDate, sourceHash = hash, category = category, estimatedDurationMinutes = duration, effort = effort, location = location, doableFromHome = home, energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = decision.sender))
+                                                    if (taskId != -1L || dao.existsBySourceHash(hash)) {
+                                                        database.pendingDecisionDao().setStatus(decision.id, "ACCEPTED")
+                                                        if (taskId != -1L) TaskNotifications.show(this@MainActivity, taskId, title, decision.source, decision.sender)
+                                                        TasksWidgetProvider.refresh(this@MainActivity)
+                                                        DebugLog.write(this@MainActivity, "DECISION_ACCEPTED", "${decision.id} | $title")
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                DebugLog.write(this@MainActivity, "DECISION_ERROR", "${decision.id} | ${e.message}")
+                                            }
+                                        }
+                                    },
+                                    onIgnore = { decision -> scope.launch { database.pendingDecisionDao().setStatus(decision.id, "IGNORED"); DebugLog.write(this@MainActivity, "DECISION_IGNORED", decision.id) } }
+                                )
                                 else -> SettingsScreen(
                                     context = this@MainActivity,
                                     rules = rules,
@@ -244,8 +281,8 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val navItems = listOf("Aufgaben", "Plan", "Kalender", "KI", "System")
-                            val navSymbols = listOf("⌂", "◷", "▦", "✦", "⚙")
+                            val navItems = listOf("Aufgaben", "Plan", "Kalender", "KI", "System", "Inbox")
+                            val navSymbols = listOf("⌂", "◷", "▦", "✦", "⚙", "♧")
                             navItems.forEachIndexed { index, label ->
                                 val active = selectedTab == index
                                 Column(
