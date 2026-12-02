@@ -53,6 +53,7 @@ import de.neontasks.data.AppDatabase
 import de.neontasks.data.Task
 import de.neontasks.data.AutomationRule
 import de.neontasks.data.PendingDecision
+import de.neontasks.data.ChatMessage
 import org.json.JSONObject
 import java.security.MessageDigest
 import de.neontasks.ai.ReminderWorker
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
             val decisions by database.pendingDecisionDao().observeAll().collectAsState(initial = emptyList())
+            val chatMessages by database.chatMessageDao().observeAll().collectAsState(initial = emptyList())
             var calendarReadPermission by remember { mutableStateOf(
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             ) }
@@ -311,39 +313,38 @@ class MainActivity : ComponentActivity() {
                                     attachmentText = manualAttachmentText,
                                     manualBusy = manualChatBusy,
                                     manualStatus = manualChatStatus,
+                                    chatMessages = chatMessages,
                                     onPickFile = { manualDocumentPicker.launch(arrayOf("text/*", "application/json", "application/xml", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) },
                                     onRemoveAttachment = { manualAttachmentName = ""; manualAttachmentText = ""; manualChatStatus = "Datei entfernt." },
-                                    onAnalyzeManual = { content ->
-                                        if (!manualChatBusy && content.isNotBlank()) {
+                                    onSendChat = { userText, fileName, fileText ->
+                                        if (!manualChatBusy && (userText.isNotBlank() || fileText.isNotBlank())) {
                                             manualChatBusy = true
-                                            manualChatStatus = "Gemini prüft den Inhalt …"
+                                            manualChatStatus = "Gemini antwortet …"
                                             scope.launch {
-                                                val traceId = UUID.randomUUID().toString().replace("-", "")
                                                 try {
-                                                    DebugLog.startMessage(this@MainActivity, traceId, "Manueller Chat", "Du", content)
-                                                    val result = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                                                        GeminiTaskAnalyzer.analyzeAndSave(this@MainActivity, "Manueller Chat", "Du", content, traceId)
+                                                    val content = buildString {
+                                                        if (userText.isNotBlank()) append(userText.trim())
+                                                        if (fileText.isNotBlank()) {
+                                                            if (isNotEmpty()) append("\n\n")
+                                                            append("Inhalt der angehängten Datei (").append(fileName).append("):\n").append(fileText)
+                                                        }
                                                     }
-                                                    when (result) {
-                                                        de.neontasks.ai.AnalysisOutcome.Processed -> {
-                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Erfolgreich")
-                                                            manualChatStatus = "Analyse abgeschlossen. Aufgaben und Bestätigungsvorschläge findest du in NYXO."
-                                                        }
-                                                        is de.neontasks.ai.AnalysisOutcome.Retry -> {
-                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Fehlgeschlagen", result.reason)
-                                                            manualChatStatus = "Nicht verarbeitet: ${result.reason}. Prüfe den API-Key und versuche es erneut."
-                                                        }
-                                                        is de.neontasks.ai.AnalysisOutcome.Failed -> {
-                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Fehlgeschlagen", result.reason)
-                                                            manualChatStatus = "Gemini-Fehler: ${result.reason}"
-                                                        }
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        de.neontasks.ai.GeminiChatService.send(this@MainActivity, content, fileName)
+                                                    }
+                                                    manualChatStatus = "Antwort erhalten."
+                                                    if (result.createdTasks > 0 || result.createdEvents > 0) {
+                                                        TasksWidgetProvider.refresh(this@MainActivity)
                                                     }
                                                     logs = DebugLog.readMessages(this@MainActivity)
                                                     manualAttachmentName = ""
                                                     manualAttachmentText = ""
                                                 } catch (error: Exception) {
-                                                    manualChatStatus = "Fehler bei der Analyse: ${error.message ?: error.javaClass.simpleName}"
-                                                    DebugLog.write(this@MainActivity, "MANUAL_CHAT_ERROR", "TRACE_ID=$traceId | ${error.javaClass.simpleName}")
+                                                    manualChatStatus = "Gemini-Fehler: ${error.message ?: error.javaClass.simpleName}"
+                                                    withContext(Dispatchers.IO) {
+                                                        database.chatMessageDao().insert(ChatMessage(UUID.randomUUID().toString(), "assistant", "Die Anfrage konnte nicht verarbeitet werden: ${error.message ?: error.javaClass.simpleName}"))
+                                                    }
+                                                    DebugLog.write(this@MainActivity, "GEMINI_CHAT_ERROR", error.javaClass.simpleName)
                                                     logs = DebugLog.readMessages(this@MainActivity)
                                                 } finally {
                                                     manualChatBusy = false

@@ -193,7 +193,7 @@ object TaskNotifications {
 
     fun showReviewQuestion(context: Context, question: String, source: String, sender: String, traceId: String) {
         val manager = ensureChannel(context)
-        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = Intent(context, MainActivity::class.java).putExtra("open_decisions", true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(context, ("review-$traceId".hashCode() and 0x7fffffff), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val details = sourceLine(source, sender)
         val notification = baseBuilder(context)

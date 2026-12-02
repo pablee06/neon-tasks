@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.neontasks.ai.MessageLogEntry
 import de.neontasks.data.Task
+import de.neontasks.data.ChatMessage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,9 +50,10 @@ fun KIZentraleScreen(
     attachmentText: String,
     manualBusy: Boolean,
     manualStatus: String,
+    chatMessages: List<ChatMessage>,
     onPickFile: () -> Unit,
     onRemoveAttachment: () -> Unit,
-    onAnalyzeManual: (String) -> Unit
+    onSendChat: (String, String, String) -> Unit
 ) {
     val openTasks = tasks.count { !it.done }
     val doneTasks = tasks.count { it.done }
@@ -108,7 +110,7 @@ fun KIZentraleScreen(
             }
         }
 
-        // Manual inbox: pasted text and extracted document text use the same guarded analyzer as notifications.
+        // Persistenter Gemini-Chat mit Gesprächsverlauf und Datei-Anhängen.
         Card(
             colors = CardDefaults.cardColors(containerColor = AiPanel),
             shape = RoundedCornerShape(20.dp),
@@ -121,18 +123,39 @@ fun KIZentraleScreen(
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("MANUELLER KI-CHAT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Text oder Dokument auf Aufgaben prüfen", color = AiMuted, fontSize = 11.sp)
+                        Text("GEMINI-CHAT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Gespräch bleibt auch nach Neustarts erhalten", color = AiMuted, fontSize = 11.sp)
                     }
-                    Text("GEMINI", color = AiPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("LIVE", color = AiGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                if (chatMessages.isEmpty()) {
+                    Text("Schreib Gemini wie einem persönlichen Assistenten. Zum Beispiel: ‚Trag meinen Arzttermin morgen um 10 Uhr in den Kalender ein.‘ Gemini fragt nach, wenn Angaben fehlen.", color = AiMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        chatMessages.takeLast(30).forEach { message ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.role == "user") Arrangement.End else Arrangement.Start) {
+                                Column(
+                                    Modifier.widthIn(max = 290.dp).clip(RoundedCornerShape(14.dp))
+                                        .background(if (message.role == "user") Color(0xFF173B52) else Color(0xFF1A2638))
+                                        .padding(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(if (message.role == "user") "DU" else "GEMINI", color = if (message.role == "user") AiCyan else AiPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(message.content.take(1400) + if (message.content.length > 1400) " … (gekürzt)" else "", color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+                                    if (message.attachmentName.isNotBlank()) Text("📎 ${message.attachmentName}", color = AiMuted, fontSize = 10.sp)
+                                    Text(SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(message.createdAt)), color = AiMuted, fontSize = 9.sp)
+                                }
+                            }
+                        }
+                    }
                 }
                 OutlinedTextField(
                     value = manualInput,
                     onValueChange = { manualInput = it },
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
-                    maxLines = 7,
-                    placeholder = { Text("Nachricht hier einfügen …", color = AiMuted) },
+                    minLines = 2,
+                    maxLines = 5,
+                    placeholder = { Text("Nachricht an Gemini …", color = AiMuted) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                         focusedBorderColor = AiCyan, unfocusedBorderColor = AiLine,
@@ -141,10 +164,7 @@ fun KIZentraleScreen(
                     )
                 )
                 if (attachmentName.isNotBlank()) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AiPurple.copy(alpha = 0.10f)).padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AiPurple.copy(alpha = 0.10f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("📎", fontSize = 15.sp)
                         Spacer(Modifier.width(8.dp))
                         Text(attachmentName, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
@@ -157,14 +177,7 @@ fun KIZentraleScreen(
                     }
                     Button(
                         onClick = {
-                            val combined = buildString {
-                                if (manualInput.isNotBlank()) append("MANUELL EINGEFÜGTER TEXT:\n").append(manualInput.trim())
-                                if (attachmentText.isNotBlank()) {
-                                    if (isNotEmpty()) append("\n\n")
-                                    append("INHALT DER ANGEHÄNGTEN DATEI:\n").append(attachmentText)
-                                }
-                            }
-                            onAnalyzeManual(combined)
+                            onSendChat(manualInput.trim(), attachmentName, attachmentText)
                             manualInput = ""
                         },
                         enabled = hasApiKey && !manualBusy && (manualInput.isNotBlank() || attachmentText.isNotBlank()),
@@ -172,11 +185,11 @@ fun KIZentraleScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = AiCyan, contentColor = Color(0xFF07111D))
                     ) {
                         if (manualBusy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF07111D))
-                        else Text("Aufgaben erkennen", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        else Text("Senden  ➤", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (manualStatus.isNotBlank()) Text(manualStatus, color = AiMuted, fontSize = 11.sp)
-                Text(if (hasApiKey) "Dateien: PDF, DOCX, TXT, MD, CSV, JSON, XML und HTML. NYXO nutzt dieselbe Aufgabenprüfung wie bei Benachrichtigungen. Unklare Vorschläge müssen weiterhin bestätigt werden." else "Zum Analysieren zuerst einen Gemini-API-Key in den Systemeinstellungen hinterlegen.", color = if (hasApiKey) AiMuted else AiAmber, fontSize = 10.sp, lineHeight = 14.sp)
+                Text(if (hasApiKey) "Gemini kann Aufgaben und Erinnerungen in NYXO sowie Termine im Android-Kalender anlegen. Für Kalenderaktionen vorher die Berechtigung im Kalender-Tab freigeben. Der Chatverlauf bleibt lokal gespeichert." else "Zum Chatten zuerst einen Gemini-API-Key in den Systemeinstellungen hinterlegen.", color = if (hasApiKey) AiMuted else AiAmber, fontSize = 10.sp, lineHeight = 14.sp)
             }
         }
 

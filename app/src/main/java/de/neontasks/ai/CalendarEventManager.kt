@@ -75,6 +75,56 @@ object CalendarEventManager {
         return changed
     }
 
+    /** Erstellt einen einzelnen neuen Termin im ersten sichtbaren, beschreibbaren Kalender. */
+    fun createEvent(context: Context, title: String, start: Long, end: Long, location: String = "", description: String = ""): Boolean {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            DebugLog.write(context, "CALENDAR_CREATE_BLOCKED", "READ_CALENDAR- oder WRITE_CALENDAR-Berechtigung fehlt")
+            return false
+        }
+        if (title.isBlank() || start <= System.currentTimeMillis() || end <= start) return false
+        val projection = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.VISIBLE)
+        var calendarId = -1L
+        context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, null, null, CalendarContract.Calendars.IS_PRIMARY + " DESC")?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getInt(2) == 1 && cursor.getInt(1) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) {
+                    calendarId = cursor.getLong(0)
+                    break
+                }
+            }
+        }
+        if (calendarId < 0L) {
+            DebugLog.write(context, "CALENDAR_CREATE_BLOCKED", "Kein beschreibbarer Kalender gefunden")
+            return false
+        }
+        val duplicateProjection = arrayOf(CalendarContract.Events._ID)
+        context.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI,
+            duplicateProjection,
+            "${CalendarContract.Events.CALENDAR_ID}=? AND ${CalendarContract.Events.TITLE}=? AND ${CalendarContract.Events.DTSTART}=? AND ${CalendarContract.Events.DTEND}=?",
+            arrayOf(calendarId.toString(), title.take(200), start.toString(), end.toString()),
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                DebugLog.write(context, "CALENDAR_EVENT_DUPLICATE", "title=${title.take(100)} | start=$start | calendarId=$calendarId")
+                return true
+            }
+        }
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, title.take(200))
+            put(CalendarContract.Events.DTSTART, start)
+            put(CalendarContract.Events.DTEND, end)
+            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+            put(CalendarContract.Events.EVENT_LOCATION, location.take(300))
+            put(CalendarContract.Events.DESCRIPTION, description.take(2000))
+            put(CalendarContract.Events.HAS_ALARM, 0)
+        }
+        val created = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) != null
+        DebugLog.write(context, if (created) "CALENDAR_EVENT_CREATED" else "CALENDAR_EVENT_CREATE_FAILED", "title=${title.take(100)} | start=$start | calendarId=$calendarId")
+        return created
+    }
+
     fun update(context: Context, eventId: Long, candidate: JSONObject): Boolean {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("READ_CALENDAR-Berechtigung fehlt")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("WRITE_CALENDAR-Berechtigung fehlt")

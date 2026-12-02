@@ -6,7 +6,7 @@ Android/Kotlin-Aufgabenverwaltung mit optionaler Gemini-Nachrichtenanalyse.
 - **Aufgaben**: normale To-do-Verwaltung, Aufgaben hinzufügen, abhaken und löschen.
 - **Plan**: lokale Übersicht und Sortierung offener Aufgaben.
 - **Kalender**: Kalenderansicht und Kalenderintegration.
-- **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus, letzte KI-Verarbeitungsvorgänge und manueller KI-Chat für eingefügte Texte sowie PDF-, DOCX-, TXT-, MD-, CSV-, JSON-, XML- und HTML-Dateien.
+- **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus, letzte KI-Verarbeitungsvorgänge und persistenter Gemini-Chat mit Gesprächsverlauf, Rückfragen, Datei-Anhängen (PDF, DOCX, TXT, MD, CSV, JSON, XML, HTML) und direkten Aufgaben-/Kalenderaktionen.
 - **Inbox**: dauerhaft gespeicherte Entscheidungen mit Offen-, Übernommen- und Ignoriert-Verlauf.
 - **System**: Gemini API-Key, Quellen-Schalter, Benachrichtigungszugriff und technische Einstellungen.
 
@@ -241,3 +241,13 @@ Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembeding
 - Der Inhalt wird lokal ausgelesen und anschließend über `GeminiTaskAnalyzer.analyzeAndSave` mit der vorhandenen Aufgabenprüfung verarbeitet.
 - Aufgaben-Deduplizierung, lokale Pseudonymisierung, Debug-Trace und Bestätigungsablauf für mehrdeutige Kandidaten bleiben erhalten.
 - Die Datei wird nicht dauerhaft in NYXO gespeichert; verarbeitet wird der extrahierte Text.
+
+
+## NYXO 1.31 (versionCode 32)
+
+- Der bisherige Einmal-Analysedialog wurde durch einen echten Gemini-Chat mit lokal dauerhaft gespeichertem Verlauf ersetzt. Gemini kann Rückfragen stellen und den bisherigen Gesprächskontext bei Folgeantworten berücksichtigen.
+- Chatnachrichten und Dateianhänge werden lokal in Room gespeichert; Datenbankmigration 9 → 10 ergänzt die Chat-Tabelle, vorhandene Aufgaben und Entscheidungen bleiben erhalten.
+- Gemini kann ausdrücklich beauftragte Aufgaben direkt in NYXO erstellen und Kalendereinträge direkt im Android-Kalender anlegen. „Trag das in den Kalender ein“ wird als Kalenderaktion behandelt und nicht als Aufgabe umformuliert.
+- Kalenderaktionen benötigen eine erteilte Android-Kalender-Schreibberechtigung und einen beschreibbaren Kalender.
+- Inbox-Rückfragen ohne konkrete Aufgaben-Kandidaten werden nun ebenfalls dauerhaft gespeichert und bleiben nach dem Wegwischen der Android-Benachrichtigung in der Benachrichtigungszentrale sichtbar.
+- Chatverlauf und Inbox-Daten bleiben lokal auf dem Gerät. Die Gemini-Anfrage wird weiterhin über den verschlüsselten API-Key gesendet; die lokale Pseudonymisierung wird vor dem Versand angewendet.

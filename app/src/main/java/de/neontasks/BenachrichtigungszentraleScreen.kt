@@ -80,6 +80,8 @@ fun BenachrichtigungszentraleScreen(
                             val candidate = remember(decision.id, decision.candidateJson) {
                                 runCatching { org.json.JSONObject(decision.candidateJson) }.getOrNull()
                             }
+                            val reviewOnly = candidate?.optBoolean("review_only", false) == true
+                            if (reviewOnly) Text("GEMINI BENÖTIGT DEINE PRÜFUNG", color = Color(0xFFFFC66D), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                             val title = candidate?.optString("title")?.takeIf { it.isNotBlank() } ?: "Aufgabenvorschlag"
                             Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val details = buildList {
@@ -92,13 +94,13 @@ fun BenachrichtigungszentraleScreen(
                             when (decision.status) {
                                 "OPEN" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) {
-                                        Text("Als Aufgabe hinzufügen", fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Text(if (reviewOnly) "Als Prüfaufgabe speichern" else "Als Aufgabe hinzufügen", fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                     OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) {
                                         Text("Ignorieren", fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
-                                "ACCEPTED" -> Text("✓ Als Aufgabe übernommen", color = Color(0xFF64E0B0), fontSize = 12.sp)
+                                "ACCEPTED" -> Text(if (reviewOnly) "✓ Als Prüfaufgabe gespeichert" else "✓ Als Aufgabe übernommen", color = Color(0xFF64E0B0), fontSize = 12.sp)
                                 else -> Text("Ignoriert · Keine Aufgabe erstellt", color = Color(0xFF91A4BD), fontSize = 12.sp)
                             }
                         }

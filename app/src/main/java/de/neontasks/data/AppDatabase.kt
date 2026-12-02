@@ -7,15 +7,22 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Task::class, PendingMessage::class, ConversationMemory::class, AutomationRule::class, PendingDecision::class], version = 9, exportSchema = false)
+@Database(entities = [Task::class, PendingMessage::class, ConversationMemory::class, AutomationRule::class, PendingDecision::class, ChatMessage::class], version = 10, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun pendingMessageDao(): PendingMessageDao
     abstract fun conversationMemoryDao(): ConversationMemoryDao
     abstract fun automationRuleDao(): AutomationRuleDao
     abstract fun pendingDecisionDao(): PendingDecisionDao
+    abstract fun chatMessageDao(): ChatMessageDao
 
     companion object {
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS chat_messages (id TEXT NOT NULL PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, attachmentName TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+            }
+        }
+
         private val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE pending_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'QUEUED'")
@@ -82,7 +89,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "neon_tasks.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { INSTANCE = it }
             }
     }
 }

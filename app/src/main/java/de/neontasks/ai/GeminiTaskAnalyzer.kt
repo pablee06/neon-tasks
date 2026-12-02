@@ -160,6 +160,8 @@ object GeminiTaskAnalyzer {
         if (actions.length() > 0 && classification == "MANAGE") {
             if (confidence < threshold) {
                 DebugLog.write(context, "TASK_CONTEXT_REVIEW", "TRACE_ID=$traceId | Änderungen nicht automatisch ausgeführt: confidence=$confidence < $threshold")
+                val review = JSONObject().put("title", "Prüfen: ${reason.take(140)}").put("category", "Sonstiges").put("review_only", true).put("analysis_reason", reason.take(240))
+                database.pendingDecisionDao().insert(de.neontasks.data.PendingDecision("$traceId-review", source, sender, message, review.toString()))
                 TaskNotifications.showReviewQuestion(context, reason, source, sender, traceId)
                 return AnalysisOutcome.Processed
             }
@@ -216,7 +218,11 @@ object GeminiTaskAnalyzer {
         // Ambiguous statements / self-notes must never become tasks silently.
         // Offer each candidate for explicit confirmation instead.
         if (classification == "REVIEW" || (classification == "TASK" && confidence < threshold)) {
-            if (tasks.length() == 0) TaskNotifications.showReviewQuestion(context, reason, source, sender, traceId)
+            if (tasks.length() == 0) {
+                val review = JSONObject().put("title", "Prüfen: ${reason.take(140)}").put("category", "Sonstiges").put("review_only", true).put("analysis_reason", reason.take(240))
+                database.pendingDecisionDao().insert(de.neontasks.data.PendingDecision("$traceId-review", source, sender, message, review.toString()))
+                TaskNotifications.showReviewQuestion(context, reason, source, sender, traceId)
+            }
             DebugLog.write(context, "AI_AMBIGUOUS", "TRACE_ID=$traceId | $reason | Kandidaten=${tasks.length()} | Bestätigung erforderlich")
             var confirmationCount = 0
             for (index in 0 until tasks.length()) {
