@@ -180,3 +180,11 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - KI-Aktivitätsdetails sind besser lesbar.
 - Keine Datenbankänderung und keine Änderung an KI-, Kalender-, Aufgaben- oder Hintergrundlogik.
 - Version 1.25 / VersionCode 26.
+
+
+## NYXO 1.26 – UX-Lesbarkeit
+
+- Kleine Beschriftungen in Aufgaben, Plan, Kalender, KI-Zentrale, Benachrichtigungszentrale und Systemeinstellungen wurden jeweils um eine typografische Stufe vergrößert.
+- Die visuelle Hierarchie der Überschriften und Inhalte bleibt erhalten; die Änderung betrifft ausschließlich die Darstellung.
+- Keine Datenbankmigration und keine Änderung an Aufgaben-, KI-, Kalender-, Benachrichtigungs- oder Hintergrundlogik.
+- Version 1.26 / VersionCode 27.

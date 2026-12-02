@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text("NYXO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                                Text("PERSONAL INTELLIGENCE", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                                Text("PERSONAL INTELLIGENCE", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                             }
                             Row(
                                 Modifier.border(1.dp, Success.copy(alpha = 0.28f), RoundedCornerShape(50)).background(
@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
-                                Text("v${BuildConfig.VERSION_NAME}", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                Text("v${BuildConfig.VERSION_NAME}", color = Success, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                             }
                         }
 
@@ -347,11 +347,11 @@ class MainActivity : ComponentActivity() {
                                                     .padding(horizontal = 4.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(decisions.count { it.status == "OPEN" }.coerceAtMost(99).toString(), color = Color(0xFF160B12), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                                Text(decisions.count { it.status == "OPEN" }.coerceAtMost(99).toString(), color = Color(0xFF160B12), fontSize = 9.sp, fontWeight = FontWeight.Black)
                                             }
                                         }
                                     }
-                                    Text(label, color = if (active) Color.White else Muted, fontSize = 8.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                    Text(label, color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                 }
                             }
                         }
@@ -382,7 +382,7 @@ private fun TasksScreen(
     var taskPendingDelete by remember { mutableStateOf<Task?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("DEIN ÜBERBLICK", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text("DEIN ÜBERBLICK", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
             Text("Alles im Griff.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
             Text("Dein Alltag, sortiert an einem Ort.", color = Muted, fontSize = 12.sp)
         }
@@ -397,7 +397,7 @@ private fun TasksScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("TAGESFORTSCHRITT", color = Color(0xFFB4C9DA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text("TAGESFORTSCHRITT", color = Color(0xFFB4C9DA), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Text(if (tasks.isEmpty()) "Starte mit deiner ersten Aufgabe" else if (open == 0) "Alles erledigt. Stark." else "$open Aufgaben warten auf dich" , color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(
@@ -418,13 +418,13 @@ private fun TasksScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).background(Cyan, RoundedCornerShape(50)))
-                        Text("$open offen", color = Color(0xFFDCE8F3), fontSize = 10.sp)
+                        Text("$open offen", color = Color(0xFFDCE8F3), fontSize = 11.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).background(Success, RoundedCornerShape(50)))
-                        Text("$done erledigt", color = Color(0xFFDCE8F3), fontSize = 10.sp)
+                        Text("$done erledigt", color = Color(0xFFDCE8F3), fontSize = 11.sp)
                     }
-                    Text("${tasks.size} gesamt", color = Color(0xFF9FB5C9), fontSize = 10.sp)
+                    Text("${tasks.size} gesamt", color = Color(0xFF9FB5C9), fontSize = 11.sp)
                 }
             }
         }
@@ -435,7 +435,7 @@ private fun TasksScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("SCHNELL ERFASSEN", color = Purple, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("SCHNELL ERFASSEN", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 androidx.compose.material3.OutlinedTextField(
                     value = input, onValueChange = onInputChange, modifier = Modifier.fillMaxWidth(),
                     singleLine = true, placeholder = { Text("Was steht an?", color = Muted) },
@@ -458,10 +458,10 @@ private fun TasksScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("DEINE AUFGABEN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Fälligkeiten und Details auf einen Blick", color = Muted, fontSize = 10.sp)
+                Text("Fälligkeiten und Details auf einen Blick", color = Muted, fontSize = 11.sp)
             }
             Box(Modifier.background(Color(0xFF1B3043), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                Text("$open OFFEN", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                Text("$open OFFEN", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             }
         }
         Spacer(Modifier.height(9.dp))
@@ -472,7 +472,7 @@ private fun TasksScreen(
                         Text("✦", color = Cyan, fontSize = 28.sp)
                     }
                     Text("Noch ist alles ruhig.", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Erfasse oben deine erste Aufgabe.", color = Muted, fontSize = 11.sp)
+                    Text("Erfasse oben deine erste Aufgabe.", color = Muted, fontSize = 12.sp)
                 }
             }
         } else {
@@ -500,9 +500,9 @@ private fun TasksScreen(
                                 if (task.source.isNotBlank()) add(task.source)
                                 task.dueDate?.let { add("Fällig: ${formatDueDate(it)}") }
                             }
-                            Text(details.joinToString("  ·  "), color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted.copy(alpha = 0.88f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(details.joinToString("  ·  "), color = Muted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { taskPendingDelete = task }) { Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted.copy(alpha = 0.75f)) }
                     }
@@ -552,9 +552,9 @@ private fun PlanScreen(tasks: List<Task>) {
         { it.createdAt }
     ))
     Column(Modifier.fillMaxSize()) {
-        Text("DEIN PLAN", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("DEIN PLAN", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Klarheit statt Chaos.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 11.sp)
+        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanMetric("OFFEN", openTasks.size.toString(), Modifier.weight(1f))
@@ -563,27 +563,27 @@ private fun PlanScreen(tasks: List<Task>) {
         }
         if (unknownCount > 0) {
             Spacer(Modifier.height(8.dp))
-            Text("Bei $unknownCount ${if (unknownCount == 1) "Aufgabe fehlt" else "Aufgaben fehlen"} noch Zeitschätzungen. Diese werden nicht künstlich ergänzt.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+            Text("Bei $unknownCount ${if (unknownCount == 1) "Aufgabe fehlt" else "Aufgaben fehlen"} noch Zeitschätzungen. Diese werden nicht künstlich ergänzt.", color = Color(0xFFFFC66D), fontSize = 11.sp)
         }
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("GUT FÜR ZWISCHENDURCH", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                if (quickTasks.isEmpty()) Text("Keine offenen Aufgaben mit höchstens 30 Minuten Schätzung.", color = Muted, fontSize = 11.sp)
-                else quickTasks.take(4).forEach { Text("• ${it.title} · ${it.estimatedDurationMinutes} min", color = Color.White, fontSize = 11.sp) }
+                Text("GUT FÜR ZWISCHENDURCH", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (quickTasks.isEmpty()) Text("Keine offenen Aufgaben mit höchstens 30 Minuten Schätzung.", color = Muted, fontSize = 12.sp)
+                else quickTasks.take(4).forEach { Text("• ${it.title} · ${it.estimatedDurationMinutes} min", color = Color.White, fontSize = 12.sp) }
             }
         }
         Spacer(Modifier.height(8.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("VON ZUHAUSE MACHBAR", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                if (homeTasks.isEmpty()) Text("Keine Aufgaben sind als zuhause machbar markiert.", color = Muted, fontSize = 11.sp)
-                else homeTasks.take(4).forEach { Text("• ${it.title}", color = Color.White, fontSize = 11.sp) }
+                Text("VON ZUHAUSE MACHBAR", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (homeTasks.isEmpty()) Text("Keine Aufgaben sind als zuhause machbar markiert.", color = Muted, fontSize = 12.sp)
+                else homeTasks.take(4).forEach { Text("• ${it.title}", color = Color.White, fontSize = 12.sp) }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("EMPFOHLENE REIHENFOLGE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text("Fristen zuerst, danach kurze Aufgaben. Unbekannte Angaben bleiben unbekannt.", color = Muted, fontSize = 10.sp)
+        Text("EMPFOHLENE REIHENFOLGE", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("Fristen zuerst, danach kurze Aufgaben. Unbekannte Angaben bleiben unbekannt.", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(6.dp))
         if (ordered.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Alles erledigt. Ungewöhnlich effizient.", color = Muted) }
@@ -600,7 +600,7 @@ private fun PlanScreen(tasks: List<Task>) {
                                 task.dueDate?.let { add("Frist $it") }
                                 if (task.doableFromHome == true) add("Zuhause")
                             }
-                            Text(meta.joinToString(" · "), color = Muted, fontSize = 10.sp)
+                            Text(meta.joinToString(" · "), color = Muted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -613,7 +613,7 @@ private fun PlanScreen(tasks: List<Task>) {
 private fun PlanMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text(value, color = Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -657,7 +657,7 @@ private fun SettingsScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("NYXO INTELLIGENCE  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Gemini API-Key", color = Muted, fontSize = 11.sp)
+                Text("Gemini API-Key", color = Muted, fontSize = 12.sp)
                 OutlinedTextField(
                     value = geminiKey,
                     onValueChange = onKeyChange,
@@ -670,7 +670,7 @@ private fun SettingsScreen(
                 Button(onClick = onSaveKey, modifier = Modifier.fillMaxWidth()) {
                     Text(if (keySaved) "API-Key gespeichert" else "API-Key verschlüsselt speichern")
                 }
-                Text("Der API-Key wird nicht in Debuglogs geschrieben. Für eine veröffentlichte App sollte die Gemini-Anfrage über ein eigenes Backend laufen.", color = Muted, fontSize = 10.sp)
+                Text("Der API-Key wird nicht in Debuglogs geschrieben. Für eine veröffentlichte App sollte die Gemini-Anfrage über ein eigenes Backend laufen.", color = Muted, fontSize = 11.sp)
                 HorizontalDivider(color = Muted.copy(alpha = 0.25f))
                 Text("GEMINI-MODELL", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Box {
@@ -719,8 +719,8 @@ private fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !modelLoading
                 ) { Text(if (modelLoading) "Modelle werden geladen …" else "Kostenlose Modelle aktualisieren") }
-                Text(modelStatus, color = Muted, fontSize = 10.sp)
-                Text("Es werden nur bekannte Gemini-Textmodelle aus der kostenlosen Tarifliste angeboten. Verfügbarkeit und Kontingente hängen von deinem Google-API-Key ab.", color = Muted, fontSize = 10.sp)
+                Text(modelStatus, color = Muted, fontSize = 11.sp)
+                Text("Es werden nur bekannte Gemini-Textmodelle aus der kostenlosen Tarifliste angeboten. Verfügbarkeit und Kontingente hängen von deinem Google-API-Key ab.", color = Muted, fontSize = 11.sp)
             }
         }
 
@@ -734,38 +734,38 @@ private fun SettingsScreen(
                 var threshold by remember { mutableFloatStateOf(context.getSharedPreferences("neon_ai_settings", 0).getInt("confidence_threshold", 85).toFloat()) }
                 Text("Automatische Übernahme ab ${threshold.toInt()} % KI-Konfidenz", color = Color.White, fontSize = 12.sp)
                 Slider(value = threshold, onValueChange = { threshold = it }, onValueChangeFinished = { context.getSharedPreferences("neon_ai_settings", 0).edit().putInt("confidence_threshold", threshold.toInt()).apply() }, valueRange = 60f..100f, steps = 39)
-                Text("Unterhalb der Schwelle wird nichts automatisch gespeichert. Unklare Gruppenfragen werden zur Sicherheit nicht übernommen. Gmail-Header, CC und BCC sind aus Benachrichtigungen nicht zuverlässig verfügbar.", color = Muted, fontSize = 10.sp)
+                Text("Unterhalb der Schwelle wird nichts automatisch gespeichert. Unklare Gruppenfragen werden zur Sicherheit nicht übernommen. Gmail-Header, CC und BCC sind aus Benachrichtigungen nicht zuverlässig verfügbar.", color = Muted, fontSize = 11.sp)
                 Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Android-Benachrichtigungszugriff öffnen")
                 }
-                Text("Nachrichteninhalte werden zur Analyse an Google Gemini gesendet. Die lokale Pseudonymisierung bleibt aktiv, sofern du sie nicht ausschaltest.", color = Muted, fontSize = 10.sp)
+                Text("Nachrichteninhalte werden zur Analyse an Google Gemini gesendet. Die lokale Pseudonymisierung bleibt aktiv, sofern du sie nicht ausschaltest.", color = Muted, fontSize = 11.sp)
                 HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-                Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Private Daten vor Gemini pseudonymisieren", privacyPseudonymsEnabled, onPrivacyPseudonymsChange)
-                Text("Standardmäßig aktiv: NYXO ersetzt erkannte Namen, Absender, E-Mail-Adressen, Telefonnummern, IBANs, Adressen und lange Nummern lokal durch Platzhalter. Gemini sieht z. B. [PERSON1] oder [EMAIL1]. Die Zuordnung bleibt nur während der Anfrage im Arbeitsspeicher. Antworten werden lokal zurückübersetzt. Die Erkennung kann nicht jede Person oder sensible Angabe sicher finden. Die lokale Debug-Historie enthält weiterhin Originalnachrichten. Für maximalen Schutz aktiviert lassen.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+                Text("Standardmäßig aktiv: NYXO ersetzt erkannte Namen, Absender, E-Mail-Adressen, Telefonnummern, IBANs, Adressen und lange Nummern lokal durch Platzhalter. Gemini sieht z. B. [PERSON1] oder [EMAIL1]. Die Zuordnung bleibt nur während der Anfrage im Arbeitsspeicher. Antworten werden lokal zurückübersetzt. Die Erkennung kann nicht jede Person oder sensible Angabe sicher finden. Die lokale Debug-Historie enthält weiterhin Originalnachrichten. Für maximalen Schutz aktiviert lassen.", color = Color(0xFFFFC66D), fontSize = 11.sp)
             }
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DEBUG-PROTOKOLL", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. Tippe sie an, um Nachrichtentext, Gemini-Anfrage, Serverantwort, HTTP-Status, erkannte Aufgaben und Fehlerdetails zu sehen.", color = Muted, fontSize = 10.sp)
+                Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. Tippe sie an, um Nachrichtentext, Gemini-Anfrage, Serverantwort, HTTP-Status, erkannte Aufgaben und Fehlerdetails zu sehen.", color = Muted, fontSize = 11.sp)
                 SettingSwitch("Ausführliche Nachrichteninhalte protokollieren", verboseLogs, onVerboseLogsChange)
-                Text("Der Nachrichtentext wird in der aufklappbaren Historie lokal auf diesem Gerät gespeichert. Wenn ausführliche Logs aktiviert sind, werden zusätzlich der vollständige Anfrage-Prompt und die geparste Gemini-Antwort protokolliert. Die rohe Serverantwort und HTTP-Fehlerdetails werden zur Fehlersuche ebenfalls gespeichert. Der API-Key wird niemals protokolliert. Teile einen Debug-Export nur, wenn du die enthaltenen Nachrichteninhalte weitergeben möchtest.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+                Text("Der Nachrichtentext wird in der aufklappbaren Historie lokal auf diesem Gerät gespeichert. Wenn ausführliche Logs aktiviert sind, werden zusätzlich der vollständige Anfrage-Prompt und die geparste Gemini-Antwort protokolliert. Die rohe Serverantwort und HTTP-Fehlerdetails werden zur Fehlersuche ebenfalls gespeichert. Der API-Key wird niemals protokolliert. Teile einen Debug-Export nur, wenn du die enthaltenen Nachrichteninhalte weitergeben möchtest.", color = Color(0xFFFFC66D), fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onRefreshLogs, modifier = Modifier.weight(1f)) { Text("Aktualisieren") }
                     OutlinedButton(onClick = { onRefreshLogs(); val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "NEON TASKS Debug-Export").putExtra(Intent.EXTRA_TEXT, DebugLog.export(context)); context.startActivity(Intent.createChooser(share, "Debugprotokoll teilen")) }, modifier = Modifier.weight(1f)) { Text("Export") }
                     OutlinedButton(onClick = onClearLogs, modifier = Modifier.weight(1f)) { Text("Logs löschen") }
                 }
-                Text("${logs.size} Nachrichten / Vorgänge · neueste zuerst · zum Aufklappen antippen", color = Muted, fontSize = 10.sp)
+                Text("${logs.size} Nachrichten / Vorgänge · neueste zuerst · zum Aufklappen antippen", color = Muted, fontSize = 11.sp)
                 var expandedLogs by remember { mutableStateOf(setOf<String>()) }
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF080A0F)), shape = RoundedCornerShape(10.dp)) {
                     Column(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 430.dp).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         if (logs.isEmpty()) {
-                            Text("Noch keine Nachrichten protokolliert. Sende eine Testnachricht und tippe auf Aktualisieren.", color = Muted, fontSize = 11.sp)
+                            Text("Noch keine Nachrichten protokolliert. Sende eine Testnachricht und tippe auf Aktualisieren.", color = Muted, fontSize = 12.sp)
                         } else {
                             logs.take(100).forEach { entry ->
                                 val expanded = entry.traceId in expandedLogs
@@ -784,27 +784,27 @@ private fun SettingsScreen(
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(entry.source.uppercase(), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text(entry.source.uppercase(), color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             Spacer(Modifier.width(8.dp))
-                                            Text(java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date(entry.timestamp)), color = Muted, fontSize = 10.sp)
+                                            Text(java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date(entry.timestamp)), color = Muted, fontSize = 11.sp)
                                             Spacer(Modifier.weight(1f))
-                                            Text(entry.status, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text(entry.status, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text(entry.sender.ifBlank { entry.message.take(90).ifBlank { "Systemvorgang" } }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         if (expanded) {
                                             HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-                                            Text("NACHRICHT", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            Text(entry.message.ifBlank { "Kein Nachrichtentext vorhanden." }, color = Color.White, fontSize = 11.sp)
-                                            Text("VERARBEITUNG / SERVER / FEHLER", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            if (entry.details.isEmpty()) Text("Noch keine Detailinformationen vorhanden.", color = Muted, fontSize = 10.sp)
+                                            Text("NACHRICHT", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text(entry.message.ifBlank { "Kein Nachrichtentext vorhanden." }, color = Color.White, fontSize = 12.sp)
+                                            Text("VERARBEITUNG / SERVER / FEHLER", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            if (entry.details.isEmpty()) Text("Noch keine Detailinformationen vorhanden.", color = Muted, fontSize = 11.sp)
                                             entry.details.forEach { detail ->
-                                                Text(detail, color = if (detail.contains("ERROR") || detail.contains("EXCEPTION") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) Color(0xFFFF8585) else Color(0xFFB9C7D8), fontSize = 9.sp, lineHeight = 13.sp)
+                                                Text(detail, color = if (detail.contains("ERROR") || detail.contains("EXCEPTION") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) Color(0xFFFF8585) else Color(0xFFB9C7D8), fontSize = 10.sp, lineHeight = 13.sp)
                                             }
-                                            Text("TRACE: ${entry.traceId}", color = Muted, fontSize = 8.sp)
+                                            Text("TRACE: ${entry.traceId}", color = Muted, fontSize = 9.sp)
                                         } else {
-                                            Text(if (entry.message.isNotBlank()) entry.message.take(110) else "Tippen für technische Details", color = Muted, fontSize = 10.sp, maxLines = 2)
+                                            Text(if (entry.message.isNotBlank()) entry.message.take(110) else "Tippen für technische Details", color = Muted, fontSize = 11.sp, maxLines = 2)
                                         }
-                                        Text(if (expanded) "▲ Zuklappen" else "▼ Details anzeigen", color = Cyan, fontSize = 9.sp)
+                                        Text(if (expanded) "▲ Zuklappen" else "▼ Details anzeigen", color = Cyan, fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -817,7 +817,7 @@ private fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("INTELLIGENTE ERINNERUNGEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Überfällige und lange offene Aufgaben erinnern", remindersEnabled, onRemindersChange)
-                Text("NYXO prüft etwa alle 12 Stunden. Erinnerungen kommen bei Fälligkeit oder wenn eine Aufgabe mindestens 3 Tage offen ist. Dieselbe Aufgabe wird frühestens nach 20 Stunden erneut gemeldet.", color = Muted, fontSize = 10.sp)
+                Text("NYXO prüft etwa alle 12 Stunden. Erinnerungen kommen bei Fälligkeit oder wenn eine Aufgabe mindestens 3 Tage offen ist. Dieselbe Aufgabe wird frühestens nach 20 Stunden erneut gemeldet.", color = Muted, fontSize = 11.sp)
             }
         }
 
@@ -827,7 +827,7 @@ private fun SettingsScreen(
             var actionMenu by remember { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("AUTOMATISCHE REGELN", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Wenn eine Nachricht die Phrase enthält, wird sie ignoriert oder immer zur Bestätigung vorgelegt.", color = Muted, fontSize = 10.sp)
+                Text("Wenn eine Nachricht die Phrase enthält, wird sie ignoriert oder immer zur Bestätigung vorgelegt.", color = Muted, fontSize = 11.sp)
                 OutlinedTextField(value = phrase, onValueChange = { phrase = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nachricht enthält …") })
                 Box {
                     OutlinedButton(onClick = { actionMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (action == "IGNORE") "Ignorieren" else "Nur mit Bestätigung", modifier = Modifier.weight(1f)); Text("⌄") }
@@ -837,12 +837,12 @@ private fun SettingsScreen(
                     }
                 }
                 Button(onClick = { onAddRule(phrase.trim(), action); phrase = "" }, enabled = phrase.trim().length >= 2, modifier = Modifier.fillMaxWidth()) { Text("Regel hinzufügen") }
-                if (rules.isEmpty()) Text("Noch keine Regeln angelegt.", color = Muted, fontSize = 10.sp)
+                if (rules.isEmpty()) Text("Noch keine Regeln angelegt.", color = Muted, fontSize = 11.sp)
                 rules.forEach { rule ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Wenn Nachricht enthält: ${rule.phrase}", color = Color.White, fontSize = 11.sp)
-                            Text(if (rule.action == "IGNORE") "Aktion: Ignorieren" else "Aktion: Bestätigung erforderlich", color = Muted, fontSize = 10.sp)
+                            Text("Wenn Nachricht enthält: ${rule.phrase}", color = Color.White, fontSize = 12.sp)
+                            Text(if (rule.action == "IGNORE") "Aktion: Ignorieren" else "Aktion: Bestätigung erforderlich", color = Muted, fontSize = 11.sp)
                         }
                         IconButton(onClick = { onDeleteRule(rule) }) { Icon(Icons.Default.Delete, contentDescription = "Regel löschen", tint = Muted) }
                     }
@@ -854,7 +854,7 @@ private fun SettingsScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("KI-GEDÄCHTNIS", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("NYXO speichert die letzten Nachrichten je Absender und Quelle lokal, damit Folge-Nachrichten besser verstanden werden. Der Gesprächskontext wird zusammen mit der aktuellen Nachricht an Gemini gesendet.", color = Muted, fontSize = 10.sp)
+                Text("NYXO speichert die letzten Nachrichten je Absender und Quelle lokal, damit Folge-Nachrichten besser verstanden werden. Der Gesprächskontext wird zusammen mit der aktuellen Nachricht an Gemini gesendet.", color = Muted, fontSize = 11.sp)
                 OutlinedButton(onClick = onClearMemory, modifier = Modifier.fillMaxWidth()) { Text("Gespeicherten Gesprächskontext löschen") }
             }
         }
@@ -863,7 +863,7 @@ private fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("APP-INFORMATIONEN", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("NYXO Version ${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Build ${BuildConfig.VERSION_CODE} · Paket de.neontasks", color = Muted, fontSize = 10.sp)
+                Text("Build ${BuildConfig.VERSION_CODE} · Paket de.neontasks", color = Muted, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(12.dp))

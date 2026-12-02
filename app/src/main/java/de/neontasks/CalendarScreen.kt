@@ -56,14 +56,14 @@ fun CalendarScreen(
         (taskRows + events.map { ScheduleRow(it.begin, it.title, if (it.location.isBlank()) "Kalendertermin" else "Kalender · ${it.location}", false) }).sortedBy { it.time }
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("DEIN ZEITFENSTER", color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("DEIN ZEITFENSTER", color = Color(0xFF48DDF5), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Alles zur richtigen Zeit.", color = Color.White, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF91A4BD), fontSize = 11.sp)
+        Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF91A4BD), fontSize = 12.sp)
         if (!hasPermission) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kalender noch nicht verbunden", color = Color.White)
-                    Text("Zum Anzeigen deiner Termine benötigt NYXO nur Lesezugriff. Änderungen werden weiterhin erst nach deiner ausdrücklichen Bestätigung übernommen.", color = Color(0xFF91A4BD), fontSize = 11.sp)
+                    Text("Zum Anzeigen deiner Termine benötigt NYXO nur Lesezugriff. Änderungen werden weiterhin erst nach deiner ausdrücklichen Bestätigung übernommen.", color = Color(0xFF91A4BD), fontSize = 12.sp)
                     Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) { Text("Lesezugriff erlauben") }
                 }
             }
@@ -72,12 +72,12 @@ fun CalendarScreen(
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Nur Lesezugriff aktiv", color = Color.White, fontSize = 12.sp)
-                    Text("Termine werden angezeigt. NYXO kann Kalenderänderungen erst nach zusätzlicher Freigabe übernehmen.", color = Color(0xFF91A4BD), fontSize = 11.sp)
+                    Text("Termine werden angezeigt. NYXO kann Kalenderänderungen erst nach zusätzlicher Freigabe übernehmen.", color = Color(0xFF91A4BD), fontSize = 12.sp)
                     TextButton(onClick = onRequestWritePermission) { Text("Änderungszugriff erlauben") }
                 }
             }
         }
-        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8585), fontSize = 11.sp)
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8585), fontSize = 12.sp)
         if (hasPermission && !loading && rows.isEmpty()) Text("In den nächsten 30 Tagen wurden keine Termine oder datierten Aufgaben gefunden.", color = Color(0xFF91A4BD), fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             items(rows) { row ->
@@ -86,8 +86,8 @@ fun CalendarScreen(
                         Text(if (row.isTask) "◆" else "◷", color = if (row.isTask) Color(0xFF48DDF5) else Color(0xFFAA83FF))
                         Column(Modifier.weight(1f)) {
                             Text(row.title, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(row.detail, color = Color(0xFF91A4BD), fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(formatter.format(Date(row.time)), color = Color(0xFF48DDF5), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                            Text(row.detail, color = Color(0xFF91A4BD), fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(formatter.format(Date(row.time)), color = Color(0xFF48DDF5), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         }
                     }
                 }
