@@ -23,6 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -144,7 +150,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
-                                Text("v1.22", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                Text("v${BuildConfig.VERSION_NAME}", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                             }
                         }
 
@@ -310,24 +316,32 @@ class MainActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val navItems = listOf("Aufgaben", "Plan", "Kalender", "KI", "System", "Inbox")
-                            val navSymbols = listOf("⌂", "◷", "▦", "✦", "⚙", "♧")
+                            val navIcons = listOf(
+                                Icons.Filled.Home, Icons.Filled.EventNote, Icons.Filled.CalendarMonth,
+                                Icons.Filled.AutoAwesome, Icons.Filled.Settings, Icons.Filled.Notifications
+                            )
                             navItems.forEachIndexed { index, label ->
                                 val active = selectedTab == index
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                                         .background(if (active) Color(0xFF1A3549) else Color.Transparent)
                                         .clickable {
                                             selectedTab = index
                                             if (index == 3 || index == 4) logs = DebugLog.readMessages(this@MainActivity)
-                                        }.padding(vertical = 7.dp),
+                                        }.padding(horizontal = 1.dp, vertical = 7.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.TopEnd) {
-                                        Text(navSymbols[index], color = if (active) Cyan else Muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Icon(
+                                            imageVector = navIcons[index],
+                                            contentDescription = label,
+                                            tint = if (active) Cyan else Muted,
+                                            modifier = Modifier.size(19.dp)
+                                        )
                                         if (index == 5 && decisions.count { it.status == "OPEN" } > 0) {
                                             Box(
-                                                Modifier.offset(x = 7.dp, y = (-3).dp)
+                                                Modifier.offset(x = 7.dp, y = (-4).dp)
                                                     .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
                                                     .background(Color(0xFFFF7B75), RoundedCornerShape(50))
                                                     .padding(horizontal = 4.dp),
@@ -337,7 +351,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    Text(label, color = if (active) Color.White else Muted, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                                    Text(label, color = if (active) Color.White else Muted, fontSize = 8.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                 }
                             }
                         }
@@ -447,7 +461,7 @@ private fun TasksScreen(
                 Text("Fälligkeiten und Details auf einen Blick", color = Muted, fontSize = 10.sp)
             }
             Box(Modifier.background(Color(0xFF1B3043), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                Text("$open AKTIV", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Text("$open OFFEN", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             }
         }
         Spacer(Modifier.height(9.dp))
@@ -475,7 +489,7 @@ private fun TasksScreen(
                             colors = CheckboxDefaults.colors(checkedColor = Success, uncheckedColor = Color(0xFF7790AA), disabledUncheckedColor = Muted.copy(alpha = 0.35f))
                         )
                         Column(Modifier.weight(1f).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(task.title, color = if (task.done) Muted else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None)
+                            Text(task.title, color = if (task.done) Muted else Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None)
                             val details = buildList {
                                 add(task.category)
                                 task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
@@ -486,9 +500,9 @@ private fun TasksScreen(
                                 if (task.source.isNotBlank()) add(task.source)
                                 task.dueDate?.let { add("Fällig: ${formatDueDate(it)}") }
                             }
-                            Text(details.joinToString("  ·  "), color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
-                            if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)
-                            if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
+                            Text(details.joinToString("  ·  "), color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted.copy(alpha = 0.88f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { taskPendingDelete = task }) { Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted.copy(alpha = 0.75f)) }
                     }

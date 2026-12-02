@@ -158,3 +158,25 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Vor einer bestätigten Terminänderung prüft NYXO jetzt zusätzlich, ob auch die Endzeit seit der Analyse unverändert geblieben ist. Veraltete Vorschläge werden dadurch eher abgewiesen, statt eine zwischenzeitliche Änderung zu überschreiben.
 - Kalenderänderungen setzen sowohl Lese- als auch Schreibberechtigung voraus.
 - Version 1.23 / VersionCode 24. Keine Datenbankmigration.
+
+
+## NYXO 1.24 – UI- und Design-Qualität
+
+- Versionsnummer in der App-Kopfzeile wird direkt aus `BuildConfig.VERSION_NAME` gelesen und kann dadurch nicht mehr unabhängig von der Build-Version veralten.
+- Untere Navigation verwendet einheitliche Material-Symbole statt uneinheitlicher Unicode-Zeichen.
+- Navigationsziele erhalten eine größere Mindesthöhe und klarere aktive Zustände.
+- Aktionsbuttons in der Benachrichtigungszentrale erhalten gleich viel Platz und eine ausreichende Touch-Fläche; lange Beschriftungen dürfen umbrechen.
+- Keine Datenbankmigration und keine Änderung an KI-, Kalender-, Aufgaben- oder Hintergrundlogik.
+- Version 1.24 / VersionCode 25.
+
+## NYXO 1.25 – Detailgestaltung und Lesbarkeit
+
+- Aufgaben-Titel werden auf maximal zwei Zeilen begrenzt und sauber abgeschnitten, statt lange Einträge die Kartenbreite sprengen zu lassen.
+- Zusatzinformationen zu Aufgaben sind besser lesbar und auf zwei Zeilen begrenzt.
+- Abhängigkeiten und KI-Begründungen werden ebenfalls begrenzt dargestellt, damit einzelne Aufgaben nicht unverhältnismäßig groß werden.
+- Der Aufgaben-Zähler verwendet die klare Bezeichnung „Offen“.
+- Die Benachrichtigungszentrale hat besser lesbare Filter und gleichmäßigere Kartenabstände.
+- Kalendertermine verwenden eine klarere Titel-/Detail-Hierarchie.
+- KI-Aktivitätsdetails sind besser lesbar.
+- Keine Datenbankänderung und keine Änderung an KI-, Kalender-, Aufgaben- oder Hintergrundlogik.
+- Version 1.25 / VersionCode 26.

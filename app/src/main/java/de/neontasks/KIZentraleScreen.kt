@@ -175,15 +175,15 @@ fun KIZentraleScreen(
                             Text(entry.status.uppercase(), color = stateColor, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(entry.sender.ifBlank { entry.message.take(72).ifBlank { "Systemvorgang" } }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        if (entry.message.isNotBlank()) Text(entry.message.take(if (isOpen) 1200 else 90), color = AiMuted, fontSize = 10.sp, maxLines = if (isOpen) 12 else 2)
+                        if (entry.message.isNotBlank()) Text(entry.message.take(if (isOpen) 1200 else 90), color = AiMuted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = if (isOpen) 12 else 2)
                         if (isOpen) {
                             HorizontalDivider(color = AiLine)
                             Text("VERARBEITUNGSDETAILS", color = AiPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             if (entry.details.isEmpty()) Text("Keine technischen Details gespeichert.", color = AiMuted, fontSize = 9.sp)
                             entry.details.takeLast(30).forEach { detail ->
-                                Text(detail, color = if (detail.contains("ERROR") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) AiRed else Color(0xFFB9C9D9), fontSize = 8.sp, lineHeight = 12.sp)
+                                Text(detail, color = if (detail.contains("ERROR") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) AiRed else Color(0xFFB9C9D9), fontSize = 9.sp, lineHeight = 14.sp)
                             }
-                            Text("TRACE ${entry.traceId}", color = AiMuted, fontSize = 8.sp)
+                            Text("TRACE ${entry.traceId}", color = AiMuted, fontSize = 9.sp)
                         }
                         Text(if (isOpen) "▲ Details schließen" else "▼ Details öffnen", color = AiCyan, fontSize = 9.sp)
                     }

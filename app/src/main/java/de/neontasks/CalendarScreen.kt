@@ -57,7 +57,7 @@ fun CalendarScreen(
     }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("DEIN ZEITFENSTER", color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.6.sp)
-        Text("Alles zur richtigen Zeit.", color = Color.White, fontSize = 27.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text("Alles zur richtigen Zeit.", color = Color.White, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Text("Aufgaben mit Fälligkeit und Termine aus deinem Android-Kalender", color = Color(0xFF91A4BD), fontSize = 11.sp)
         if (!hasPermission) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(16.dp)) {
@@ -85,9 +85,9 @@ fun CalendarScreen(
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (row.isTask) "◆" else "◷", color = if (row.isTask) Color(0xFF48DDF5) else Color(0xFFAA83FF))
                         Column(Modifier.weight(1f)) {
-                            Text(row.title, color = Color.White, fontSize = 13.sp)
-                            Text(row.detail, color = Color(0xFF91A4BD), fontSize = 10.sp)
-                            Text(formatter.format(Date(row.time)), color = Color(0xFF48DDF5), fontSize = 10.sp)
+                            Text(row.title, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(row.detail, color = Color(0xFF91A4BD), fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(formatter.format(Date(row.time)), color = Color(0xFF48DDF5), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         }
                     }
                 }

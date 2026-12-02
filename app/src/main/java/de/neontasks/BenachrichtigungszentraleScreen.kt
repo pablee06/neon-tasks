@@ -33,8 +33,8 @@ fun BenachrichtigungszentraleScreen(
     val shown = decisions.filter { it.status == filter }
     Column(Modifier.fillMaxSize()) {
         Text("SYSTEM-CENTER", color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-        Text("Benachrichtigungszentrale", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Hier gehen keine Entscheidungen verloren. Auch dann nicht, wenn Android eine Benachrichtigung entfernt.", color = Color(0xFF91A4BD), fontSize = 12.sp, lineHeight = 17.sp)
+        Text("Benachrichtigungszentrale", color = Color.White, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Hier bleiben erkannte Vorschläge erhalten, auch wenn du die Android-Benachrichtigung wegwischst.", color = Color(0xFF91A4BD), fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(12.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF12263A)), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -55,8 +55,8 @@ fun BenachrichtigungszentraleScreen(
                 Triple("IGNORED", "Ignoriert", ignoredCount)
             ).forEach { (key, label, count) ->
                 val selected = filter == key
-                TextButton(onClick = { filter = key }, modifier = Modifier.weight(1f).background(if (selected) Color(0xFF1A3549) else Color.Transparent, RoundedCornerShape(10.dp)), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), colors = ButtonDefaults.textButtonColors(contentColor = if (selected) Color(0xFF48DDF5) else Color(0xFF91A4BD))) {
-                    Text("$label  $count", fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                TextButton(onClick = { filter = key }, modifier = Modifier.weight(1f).background(if (selected) Color(0xFF1A3549) else Color.Transparent, RoundedCornerShape(10.dp)), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp), colors = ButtonDefaults.textButtonColors(contentColor = if (selected) Color(0xFF48DDF5) else Color(0xFF91A4BD))) {
+                    Text("$label  $count", fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -71,7 +71,7 @@ fun BenachrichtigungszentraleScreen(
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(shown, key = { it.id }) { decision ->
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF26384F), RoundedCornerShape(18.dp))) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(decision.source.uppercase(), color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("  ·  ${decision.sender.ifBlank { "Unbekannter Absender" }}", color = Color(0xFF91A4BD), fontSize = 10.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -88,11 +88,15 @@ fun BenachrichtigungszentraleScreen(
                                 candidate?.optInt("estimated_duration_minutes", 0)?.takeIf { it > 0 }?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 > 0) " ${it % 60} min" else ""}" else "$it min") }
                             }
                             if (details.isNotEmpty()) Text(details.joinToString("  ·  "), color = Color(0xFF48DDF5), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("„${decision.message.take(420)}${if (decision.message.length > 420) "…" else ""}“", color = Color(0xFFB6C5D8), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            Text("„${decision.message.take(420)}${if (decision.message.length > 420) "…" else ""}“", color = Color(0xFFB6C5D8), fontSize = 12.sp, lineHeight = 18.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             when (decision.status) {
                                 "OPEN" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) { Text("Als Aufgabe hinzufügen", fontSize = 10.sp, maxLines = 1) }
-                                    OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(0.62f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) { Text("Ignorieren", fontSize = 10.sp, maxLines = 1) }
+                                    Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) {
+                                        Text("Als Aufgabe hinzufügen", fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                    OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) {
+                                        Text("Ignorieren", fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
                                 }
                                 "ACCEPTED" -> Text("✓ Als Aufgabe übernommen", color = Color(0xFF64E0B0), fontSize = 11.sp)
                                 else -> Text("Ignoriert · Keine Aufgabe erstellt", color = Color(0xFF91A4BD), fontSize = 11.sp)
