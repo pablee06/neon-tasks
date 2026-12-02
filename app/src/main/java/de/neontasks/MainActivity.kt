@@ -329,22 +329,13 @@ class MainActivity : ComponentActivity() {
                                                             append("Inhalt der angehängten Datei (").append(fileName).append("):\n").append(fileText)
                                                         }
                                                     }
-                                                    val result = withContext(Dispatchers.IO) {
-                                                        de.neontasks.ai.GeminiChatService.send(this@MainActivity, content, fileName)
-                                                    }
-                                                    manualChatStatus = "Antwort erhalten."
-                                                    if (result.createdTasks > 0 || result.createdEvents > 0) {
-                                                        TasksWidgetProvider.refresh(this@MainActivity)
-                                                    }
-                                                    logs = DebugLog.readMessages(this@MainActivity)
+                                                    de.neontasks.ai.GeminiChatService.enqueue(this@MainActivity, content, fileName)
+                                                    manualChatStatus = "Anfrage gespeichert. NYXO versucht es bei vorübergehenden Fehlern automatisch erneut."
                                                     manualAttachmentName = ""
                                                     manualAttachmentText = ""
                                                 } catch (error: Exception) {
-                                                    manualChatStatus = "Gemini-Fehler: ${error.message ?: error.javaClass.simpleName}"
-                                                    withContext(Dispatchers.IO) {
-                                                        database.chatMessageDao().insert(ChatMessage(UUID.randomUUID().toString(), "assistant", "Die Anfrage konnte nicht verarbeitet werden: ${error.message ?: error.javaClass.simpleName}"))
-                                                    }
-                                                    DebugLog.write(this@MainActivity, "GEMINI_CHAT_ERROR", error.javaClass.simpleName)
+                                                    manualChatStatus = "Anfrage konnte nicht gespeichert werden: ${error.message ?: error.javaClass.simpleName}"
+                                                    DebugLog.write(this@MainActivity, "GEMINI_CHAT_QUEUE_ERROR", error.javaClass.simpleName)
                                                     logs = DebugLog.readMessages(this@MainActivity)
                                                 } finally {
                                                     manualChatBusy = false

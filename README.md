@@ -251,3 +251,8 @@ Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembeding
 - Kalenderaktionen benötigen eine erteilte Android-Kalender-Schreibberechtigung und einen beschreibbaren Kalender.
 - Inbox-Rückfragen ohne konkrete Aufgaben-Kandidaten werden nun ebenfalls dauerhaft gespeichert und bleiben nach dem Wegwischen der Android-Benachrichtigung in der Benachrichtigungszentrale sichtbar.
 - Chatverlauf und Inbox-Daten bleiben lokal auf dem Gerät. Die Gemini-Anfrage wird weiterhin über den verschlüsselten API-Key gesendet; die lokale Pseudonymisierung wird vor dem Versand angewendet.
+
+
+## NYXO 1.32 – Gemini-Chat-Wiederholungen
+
+Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet. Bei Netzwerkfehlern sowie HTTP 408, 425, 429 und 5xx erfolgen bis zu fünf Versuche mit exponentiellem Backoff ab 60 Sekunden. Statusmeldungen bleiben im lokalen Chatverlauf erhalten. Nicht vorübergehende Fehler werden nicht endlos wiederholt. Android kann Hintergrundausführungen verzögern.

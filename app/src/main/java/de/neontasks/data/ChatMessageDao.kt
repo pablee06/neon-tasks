@@ -17,6 +17,9 @@ interface ChatMessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: ChatMessage)
 
+    @Query("SELECT * FROM chat_messages WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ChatMessage?
+
     @Query("DELETE FROM chat_messages")
     suspend fun clear()
 }

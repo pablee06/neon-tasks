@@ -133,14 +133,14 @@ fun KIZentraleScreen(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         chatMessages.takeLast(30).forEach { message ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.role == "user") Arrangement.End else Arrangement.Start) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = when (message.role) { "user" -> Arrangement.End; "status" -> Arrangement.Center; else -> Arrangement.Start }) {
                                 Column(
                                     Modifier.widthIn(max = 290.dp).clip(RoundedCornerShape(14.dp))
-                                        .background(if (message.role == "user") Color(0xFF173B52) else Color(0xFF1A2638))
+                                        .background(when (message.role) { "user" -> Color(0xFF173B52); "status" -> Color(0xFF202B38); else -> Color(0xFF1A2638) })
                                         .padding(11.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(if (message.role == "user") "DU" else "GEMINI", color = if (message.role == "user") AiCyan else AiPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(when (message.role) { "user" -> "DU"; "status" -> "NYXO · STATUS"; else -> "GEMINI" }, color = when (message.role) { "user" -> AiCyan; "status" -> AiMuted; else -> AiPurple }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     Text(message.content.take(1400) + if (message.content.length > 1400) " … (gekürzt)" else "", color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
                                     if (message.attachmentName.isNotBlank()) Text("📎 ${message.attachmentName}", color = AiMuted, fontSize = 10.sp)
                                     Text(SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(message.createdAt)), color = AiMuted, fontSize = 9.sp)

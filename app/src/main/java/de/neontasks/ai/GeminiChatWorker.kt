@@ -1,0 +1,45 @@
+package de.neontasks.ai
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import de.neontasks.data.AppDatabase
+import de.neontasks.data.ChatMessage
+import java.util.UUID
+
+/** Durable Gemini chat request. WorkManager persists retries across app/process restarts. */
+class GeminiChatWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val messageId = inputData.getString(KEY_MESSAGE_ID) ?: return Result.failure()
+        val totalAttempts = runAttemptCount + 1
+        return try {
+            GeminiChatService.updateStatus(applicationContext, messageId, "Gemini verarbeitet · Versuch $totalAttempts von $MAX_ATTEMPTS")
+            GeminiChatService.process(applicationContext, messageId)
+            Result.success()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val retryable = GeminiChatService.isRetryable(error)
+            if (retryable && runAttemptCount < MAX_ATTEMPTS - 1) {
+                val nextAttempt = runAttemptCount + 2
+                val waitSeconds = 60L * (1L shl runAttemptCount.coerceAtMost(3))
+                GeminiChatService.updateStatus(applicationContext, messageId,
+                    "Vorübergehender Gemini-Fehler (${error.message ?: error.javaClass.simpleName}). Neuer Versuch $nextAttempt von $MAX_ATTEMPTS in ca. $waitSeconds Sekunden.")
+                Result.retry()
+            } else {
+                val reason = error.message ?: error.javaClass.simpleName
+                val finalText = if (retryable) "Endgültig fehlgeschlagen: Nach $MAX_ATTEMPTS Versuchen konnte Gemini nicht erreicht werden. $reason"
+                    else "Anfrage fehlgeschlagen: $reason"
+                val db = AppDatabase.get(applicationContext)
+                db.chatMessageDao().insert(ChatMessage("status-$messageId", "status", finalText, "", System.currentTimeMillis()))
+                db.chatMessageDao().insert(ChatMessage(UUID.randomUUID().toString(), "assistant", finalText))
+                Result.failure()
+            }
+        }
+    }
+
+    companion object {
+        const val KEY_MESSAGE_ID = "chat_message_id"
+        private const val MAX_ATTEMPTS = 5
+    }
+}

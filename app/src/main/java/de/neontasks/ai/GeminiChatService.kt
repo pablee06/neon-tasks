@@ -10,21 +10,45 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import androidx.work.BackoffPolicy
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 /** Conversational Gemini interface. The full transcript is stored locally in Room. */
 object GeminiChatService {
     data class Result(val reply: String, val createdTasks: Int = 0, val createdEvents: Int = 0)
 
-    suspend fun send(context: Context, userText: String, attachmentName: String = ""): Result = withContext(Dispatchers.IO) {
+    fun enqueue(context: Context, userText: String, attachmentName: String = ""): String {
         require(userText.isNotBlank()) { "Nachricht ist leer" }
+        val id = UUID.randomUUID().toString()
+        kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            val dao = AppDatabase.get(context).chatMessageDao()
+            dao.insert(ChatMessage(id, "user", userText, attachmentName))
+            dao.insert(ChatMessage("status-$id", "status", "Wird an Gemini gesendet …", "", System.currentTimeMillis()))
+        }
+        val request = OneTimeWorkRequestBuilder<GeminiChatWorker>()
+            .setInputData(Data.Builder().putString(GeminiChatWorker.KEY_MESSAGE_ID, id).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("gemini-chat-$id", ExistingWorkPolicy.KEEP, request)
+        return id
+    }
+
+    suspend fun updateStatus(context: Context, messageId: String, text: String) {
+        AppDatabase.get(context).chatMessageDao().insert(ChatMessage("status-$messageId", "status", text, "", System.currentTimeMillis()))
+    }
+
+    suspend fun process(context: Context, currentMessageId: String): Result = withContext(Dispatchers.IO) {
         val key = SecureKeyStore.read(context) ?: throw IllegalStateException("Gemini-API-Key fehlt")
         val db = AppDatabase.get(context)
         val dao = db.chatMessageDao()
-        val now = System.currentTimeMillis()
-        val currentMessageId = UUID.randomUUID().toString()
-        dao.insert(ChatMessage(currentMessageId, "user", userText, attachmentName, now))
-
-        val transcript = dao.recent(16).reversed()
+        val userMessage = dao.getById(currentMessageId) ?: throw IllegalStateException("Chatnachricht nicht gefunden")
+        val userText = userMessage.content
+        val attachmentName = userMessage.attachmentName
+        val transcript = dao.recent(40).filter { it.role == "user" || it.role == "assistant" }.reversed()
         val privacy = LocalPseudonymizer(context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE).getBoolean("privacy_pseudonyms_enabled", true))
         val history = JSONArray()
         transcript.forEach { msg ->
@@ -68,7 +92,7 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             raw = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IllegalStateException("Gemini HTTP $code")
+            if (code !in 200..299) throw GeminiHttpException(code, "Gemini HTTP $code")
         } finally { connection.disconnect() }
         val parts = JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }.lastOrNull { it.isNotBlank() }
@@ -125,6 +149,15 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
             if (failedActions > 0) append("\n\n$failedActions Aktion(en) konnten nicht ausgeführt werden. Prüfe insbesondere die Kalenderberechtigungen und die Angaben.")
         }
         dao.insert(ChatMessage(UUID.randomUUID().toString(), "assistant", finalReply))
+        dao.insert(ChatMessage("status-$currentMessageId", "status", "Antwort erhalten · Verarbeitung abgeschlossen", "", System.currentTimeMillis()))
         Result(finalReply, createdTasks + createdReminders, createdEvents)
+    }
+
+    class GeminiHttpException(val statusCode: Int, message: String) : java.io.IOException(message)
+
+    fun isRetryable(error: Throwable): Boolean = when (error) {
+        is GeminiHttpException -> error.statusCode == 408 || error.statusCode == 425 || error.statusCode == 429 || error.statusCode in 500..599
+        is java.io.IOException -> true
+        else -> false
     }
 }
