@@ -14,6 +14,7 @@ class GeminiChatWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val totalAttempts = runAttemptCount + 1
         return try {
             GeminiChatService.updateStatus(applicationContext, messageId, "Gemini verarbeitet · Versuch $totalAttempts von $MAX_ATTEMPTS")
+            DebugLog.write(applicationContext, if (totalAttempts == 1) "GEMINI_CHAT_STARTED" else "GEMINI_RETRY_STARTED", "TRACE_ID=$messageId | Versuch=$totalAttempts")
             GeminiChatService.process(applicationContext, messageId)
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -25,6 +26,7 @@ class GeminiChatWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 val waitSeconds = 60L * (1L shl runAttemptCount.coerceAtMost(3))
                 GeminiChatService.updateStatus(applicationContext, messageId,
                     "Vorübergehender Gemini-Fehler (${error.message ?: error.javaClass.simpleName}). Neuer Versuch $nextAttempt von $MAX_ATTEMPTS in ca. $waitSeconds Sekunden.")
+                DebugLog.write(applicationContext, "GEMINI_RETRY_SCHEDULED", "TRACE_ID=$messageId | nächster Versuch in ${waitSeconds}s | Versuch=$nextAttempt")
                 Result.retry()
             } else {
                 val reason = error.message ?: error.javaClass.simpleName
@@ -33,6 +35,8 @@ class GeminiChatWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 val db = AppDatabase.get(applicationContext)
                 db.chatMessageDao().insert(ChatMessage("status-$messageId", "status", finalText, "", System.currentTimeMillis()))
                 db.chatMessageDao().insert(ChatMessage(UUID.randomUUID().toString(), "assistant", finalText))
+                DebugLog.write(applicationContext, "GEMINI_FINAL_FAILURE", "TRACE_ID=$messageId | ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
+                DebugLog.finishMessage(applicationContext, messageId, "Fehlgeschlagen", reason)
                 Result.failure()
             }
         }

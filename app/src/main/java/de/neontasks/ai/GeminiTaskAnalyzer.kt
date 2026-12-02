@@ -84,8 +84,14 @@ object GeminiTaskAnalyzer {
 
     suspend fun analyzeAndSave(context: Context, source: String, sender: String, message: String, traceId: String): AnalysisOutcome {
         DebugLog.write(context, "ANALYSE", "TRACE_ID=$traceId | Quelle=$source | Absender=${sender.ifBlank { "unbekannt" }} | Zeichen=${message.length}")
-        if (message.isBlank()) return AnalysisOutcome.Processed
-        val key = SecureKeyStore.read(context) ?: return AnalysisOutcome.Retry(60, "API_KEY_MISSING")
+        if (message.isBlank()) {
+            DebugLog.write(context, "AI_EMPTY_MESSAGE", "TRACE_ID=$traceId | Kein auswertbarer Nachrichtentext")
+            return AnalysisOutcome.Processed
+        }
+        val key = SecureKeyStore.read(context) ?: run {
+            DebugLog.write(context, "AI_API_KEY_MISSING", "TRACE_ID=$traceId | Gemini-API-Key fehlt")
+            return AnalysisOutcome.Retry(60, "API_KEY_MISSING")
+        }
         val prefs = context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE)
         val ownName = prefs.getString("own_name", "").orEmpty()
         val ownEmail = prefs.getString("own_email", "").orEmpty()

@@ -505,7 +505,7 @@ private fun TasksScreen(
     val taskById = tasks.associateBy { it.id }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     var taskPendingDelete by remember { mutableStateOf<Task?>(null) }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DEIN ÜBERBLICK", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
             Text("Alles im Griff.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
@@ -591,7 +591,7 @@ private fun TasksScreen(
         }
         Spacer(Modifier.height(9.dp))
         if (tasks.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(62.dp).background(PanelRaised, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                         Text("✦", color = Cyan, fontSize = 28.sp)
@@ -601,8 +601,8 @@ private fun TasksScreen(
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                items(tasks, key = { it.id }) { task ->
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tasks.forEach { task ->
                     val dependencies = task.dependsOnTaskIds.split(",").mapNotNull { it.toLongOrNull() }.mapNotNull { taskById[it] }
                     val blocked = !task.done && dependencies.any { !it.done }
                     Row(

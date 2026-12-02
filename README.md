@@ -256,3 +256,11 @@ Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembeding
 ## NYXO 1.32 – Gemini-Chat-Wiederholungen
 
 Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet. Bei Netzwerkfehlern sowie HTTP 408, 425, 429 und 5xx erfolgen bis zu fünf Versuche mit exponentiellem Backoff ab 60 Sekunden. Statusmeldungen bleiben im lokalen Chatverlauf erhalten. Nicht vorübergehende Fehler werden nicht endlos wiederholt. Android kann Hintergrundausführungen verzögern.
+
+
+## NYXO 1.33 – Diagnosegründe und vollständiges Scrollen
+
+- Die Aufgabenansicht scrollt jetzt als eine zusammenhängende Seite. Kopfbereich, Fortschritt, Schnellerfassung und sämtliche Aufgaben bewegen sich gemeinsam.
+- KI-Protokolle zeigen verständliche, datensparsame Gründe, wenn keine Aufgabe erstellt wurde (z. B. nicht aufgabenrelevant, mehrdeutig/Bestätigung nötig, Duplikat, fehlender Titel, Automatisierungsregel oder technischer Fehler).
+- Der manuelle Gemini-Chat protokolliert ebenfalls, ob Aktionen geliefert und ausgeführt wurden oder warum keine Aufgabe entstanden ist. Nachrichteninhalte und API-Schlüssel werden nicht in die technischen Diagnose-Details kopiert.
+- Versionsnummer: 1.33; versionCode: 34.

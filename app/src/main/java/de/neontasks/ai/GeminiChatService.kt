@@ -24,6 +24,8 @@ object GeminiChatService {
     fun enqueue(context: Context, userText: String, attachmentName: String = ""): String {
         require(userText.isNotBlank()) { "Nachricht ist leer" }
         val id = UUID.randomUUID().toString()
+        DebugLog.startMessage(context, id, "Gemini-Chat", "Manuelle Eingabe", "Chat-Anfrage")
+        DebugLog.write(context, "GEMINI_CHAT_QUEUED", "TRACE_ID=$id | Chat-Anfrage gespeichert")
         kotlinx.coroutines.runBlocking(Dispatchers.IO) {
             val dao = AppDatabase.get(context).chatMessageDao()
             dao.insert(ChatMessage(id, "user", userText, attachmentName))
@@ -101,6 +103,7 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
         privacy.restoreJson(parsed)
         val reply = parsed.optString("reply").ifBlank { "Ich habe deine Nachricht verarbeitet." }
         val actions = parsed.optJSONArray("actions") ?: JSONArray()
+        DebugLog.write(context, "GEMINI_CHAT_ACTIONS_RECEIVED", "TRACE_ID=$currentMessageId | Aktionen=${actions.length()}")
         var createdTasks = 0
         var duplicateTasks = 0
         var createdEvents = 0
@@ -150,6 +153,19 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
         }
         dao.insert(ChatMessage(UUID.randomUUID().toString(), "assistant", finalReply))
         dao.insert(ChatMessage("status-$currentMessageId", "status", "Antwort erhalten · Verarbeitung abgeschlossen", "", System.currentTimeMillis()))
+        DebugLog.write(context, "GEMINI_CHAT_ACTIONS", "TRACE_ID=$currentMessageId | Aufgaben=${createdTasks + duplicateTasks} | Erinnerungen=${createdReminders + duplicateReminders} | Termine=$createdEvents | fehlgeschlagen=$failedActions")
+        if (createdTasks == 0 && createdReminders == 0 && createdEvents == 0) {
+            val reason = when {
+                duplicateTasks > 0 || duplicateReminders > 0 -> "Es wurden nur bereits vorhandene Aufgaben oder Erinnerungen erkannt."
+                failedActions > 0 -> "Gemini lieferte Aktionen, aber keine davon konnte erfolgreich ausgeführt werden."
+                actions.length() == 0 -> "Gemini lieferte keine ausführbare Aktion; möglicherweise war eine Rückfrage oder reine Information beabsichtigt."
+                else -> "Die zurückgegebenen Aktionen enthielten keine gültigen, ausführbaren Aufgaben oder Termine."
+            }
+            DebugLog.write(context, "GEMINI_CHAT_NO_ACTION", "TRACE_ID=$currentMessageId | $reason")
+            DebugLog.finishMessage(context, currentMessageId, "Erfolgreich", reason)
+        } else {
+            DebugLog.finishMessage(context, currentMessageId, "Erfolgreich", "Aktionen verarbeitet")
+        }
         Result(finalReply, createdTasks + createdReminders, createdEvents)
     }
 
