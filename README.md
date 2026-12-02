@@ -124,3 +124,37 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Debug-Protokolle speichern eingehende Absender und Nachrichtentexte nur noch pseudonymisiert.
 - Die Pseudonymisierung greift bereits beim Eingang in die Protokollierung und damit vor Speicherung in den exportierbaren Debug-Einträgen sowie vor der Ausgabe des Nachrichteneingangs in Logcat.
 - Bestehende Aufgaben, Benachrichtigungsentscheidungen und Datenbankschema bleiben unverändert; es ist keine Datenbankmigration erforderlich.
+
+## NYXO 1.22 (versionCode 22)
+- Duplikatprüfung und Speicherung automatisch erkannter Aufgaben laufen jetzt in einer Room-Transaktion. Dadurch können parallel verarbeitete Nachrichten nicht mehr gleichzeitig dieselbe offene Aufgabe anlegen.
+- Die Übernahme einer Entscheidung prüft zusätzlich auf bereits vorhandene offene Aufgaben mit gleichem Titel, Fälligkeitsdatum und Kategorie. Bereits vorhandene Aufgaben werden nicht erneut angelegt; die Entscheidung wird trotzdem korrekt als übernommen markiert.
+- Dieselbe Duplikatbehandlung gilt sowohl für die In-App-Benachrichtigungszentrale als auch für Android-Benachrichtigungsaktionen.
+- Versionsanzeige in der App auf 1.20 aktualisiert. Keine Datenbankmigration erforderlich.
+
+
+## NYXO 1.22 (versionCode 22)
+
+- Hintergrundverarbeitung benötigt eine aktive Netzwerkverbindung.
+- Fehlgeschlagene Nachrichten bleiben dauerhaft in der lokalen Warteschlange und werden nicht automatisch gelöscht.
+- Verarbeitungsstatus und letzter Fehler werden in Room gespeichert (Migration 8 → 9).
+- Unerwartete Worker-Ausnahmen werden als begrenzter Wiederholungsversuch behandelt.
+- Beim Verbinden des Benachrichtigungsdienstes werden gespeicherte, noch nicht endgültig fehlgeschlagene Nachrichten wieder in WorkManager vorgemerkt.
+- Worker-Abbruch wird an WorkManager weitergereicht, statt als fachlicher Fehler behandelt zu werden.
+
+
+## NYXO 1.22 – Aufgabenverwaltung
+
+- Aufgaben im Widget lassen sich direkt antippen, um sie als erledigt/offen umzuschalten.
+- Widget-Aktionen verwenden ein atomares Datenbank-Update.
+- Der Widget-Aktionsreceiver ist explizit und nicht exportiert im Manifest registriert.
+- Das Löschen einer Aufgabe in der App benötigt eine Bestätigung.
+- Keine Datenbankmigration erforderlich.
+
+
+## NYXO 1.23 – Kalenderberechtigungen und Termin-Schutz
+
+- Der Kalender kann bereits mit reinem Lesezugriff angezeigt werden. Schreibzugriff wird separat und erst bei Bedarf angefordert.
+- Fehlender Schreibzugriff verhindert nicht mehr die Anzeige vorhandener Termine.
+- Vor einer bestätigten Terminänderung prüft NYXO jetzt zusätzlich, ob auch die Endzeit seit der Analyse unverändert geblieben ist. Veraltete Vorschläge werden dadurch eher abgewiesen, statt eine zwischenzeitliche Änderung zu überschreiben.
+- Kalenderänderungen setzen sowohl Lese- als auch Schreibberechtigung voraus.
+- Version 1.23 / VersionCode 24. Keine Datenbankmigration.

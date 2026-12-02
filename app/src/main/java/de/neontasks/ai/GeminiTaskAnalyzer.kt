@@ -4,6 +4,7 @@ import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.room.withTransaction
 import de.neontasks.data.AppDatabase
 import de.neontasks.data.Task
 import kotlinx.coroutines.Dispatchers
@@ -272,12 +273,7 @@ object GeminiTaskAnalyzer {
             val hash = MessageDigest.getInstance("SHA-256")
                 .digest("$source|$sender|$message|$identity".toByteArray())
                 .joinToString("") { "%02x".format(it) }
-            if (dao.existsBySourceHash(hash) || dao.existsOpenTaskByTitleAndDate(title, dueDate, category)) {
-                duplicateCount++
-                DebugLog.write(context, "DUPLICATE", "TRACE_ID=$traceId | Aufgabe bereits vorhanden: $title")
-                continue
-            }
-            val taskId = dao.insert(Task(
+            val task = Task(
                 title = title,
                 source = source,
                 dueDate = dueDate,
@@ -293,10 +289,19 @@ object GeminiTaskAnalyzer {
                 dependsOnTaskIds = (item.optJSONArray("depends_on_task_ids") ?: JSONArray()).let { ids ->
                     (0 until ids.length()).mapNotNull { ids.optLong(it, -1L).takeIf { id -> conversationTasks.any { it.id == id } } }.distinct().joinToString(",")
                 }
-            ))
+            )
+            // Make duplicate detection and insertion one atomic operation. Without the
+            // transaction two simultaneous message workers could both pass the check.
+            val taskId = database.withTransaction {
+                if (dao.existsBySourceHash(hash) || dao.existsOpenTaskByTitleAndDate(title, dueDate, category)) {
+                    -1L
+                } else {
+                    dao.insert(task)
+                }
+            }
             if (taskId == -1L) {
                 duplicateCount++
-                DebugLog.write(context, "DUPLICATE", "TRACE_ID=$traceId | Unique source hash verhindert doppelte Aufgabe: $title")
+                DebugLog.write(context, "DUPLICATE", "TRACE_ID=$traceId | Aufgabe bereits vorhanden oder parallel angelegt: $title")
                 continue
             }
             createdCount++

@@ -16,8 +16,10 @@ class WidgetActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val dao = AppDatabase.get(context).taskDao()
-                dao.byId(id)?.let { dao.setDone(id, !it.done) }
+                dao.toggleDone(id)
                 TasksWidgetProvider.refresh(context)
+            } catch (error: Exception) {
+                android.util.Log.e("NYXO_WIDGET", "Aufgabenstatus konnte nicht geändert werden", error)
             } finally {
                 pending.finish()
             }

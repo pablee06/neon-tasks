@@ -62,6 +62,9 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                     val result = database.withTransaction {
                         if (decisionId != null && database.pendingDecisionDao().get(decisionId)?.status != "OPEN") {
                             -1L
+                        } else if (dao.existsOpenTaskByTitleAndDate(title, dueDate, category)) {
+                            if (decisionId != null) database.pendingDecisionDao().setStatus(decisionId, "ACCEPTED")
+                            -2L
                         } else {
                             val insertedId = dao.insert(Task(
                                 title = title.take(180), source = source, dueDate = dueDate,

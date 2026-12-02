@@ -30,6 +30,9 @@
             android:name=".ai.TaskConfirmationReceiver"
             android:exported="false" />
         <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".widget.TasksWidgetProvider"
             android:exported="true">
             <intent-filter>

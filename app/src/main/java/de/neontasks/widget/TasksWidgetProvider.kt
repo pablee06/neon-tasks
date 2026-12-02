@@ -75,10 +75,21 @@ class TasksWidgetProvider : AppWidgetProvider() {
                     TASK_VIEW_IDS.forEachIndexed { index, viewId ->
                         if (index < visibleTasks.size) {
                             val task = visibleTasks[index]
-                            views.setTextViewText(viewId, "• ${task.title}")
+                            views.setTextViewText(viewId, "□  ${task.title}")
                             views.setViewVisibility(viewId, View.VISIBLE)
+                            val toggleIntent = Intent(appContext, WidgetActionReceiver::class.java).apply {
+                                putExtra(WidgetActionReceiver.EXTRA_TASK_ID, task.id)
+                            }
+                            val togglePendingIntent = PendingIntent.getBroadcast(
+                                appContext,
+                                task.id.hashCode(),
+                                toggleIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                            views.setOnClickPendingIntent(viewId, togglePendingIntent)
                         } else {
                             views.setTextViewText(viewId, "")
+                            views.setOnClickPendingIntent(viewId, null)
                             views.setViewVisibility(viewId, View.GONE)
                         }
                     }

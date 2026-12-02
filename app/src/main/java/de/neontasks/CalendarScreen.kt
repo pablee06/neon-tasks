@@ -26,7 +26,14 @@ private data class DeviceCalendarEvent(val id: Long, val title: String, val begi
 private data class ScheduleRow(val time: Long, val title: String, val detail: String, val isTask: Boolean)
 
 @Composable
-fun CalendarScreen(context: Context, tasks: List<Task>, hasPermission: Boolean, onRequestPermission: () -> Unit) {
+fun CalendarScreen(
+    context: Context,
+    tasks: List<Task>,
+    hasPermission: Boolean,
+    canWrite: Boolean,
+    onRequestPermission: () -> Unit,
+    onRequestWritePermission: () -> Unit
+) {
     var events by remember { mutableStateOf<List<DeviceCalendarEvent>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -56,11 +63,20 @@ fun CalendarScreen(context: Context, tasks: List<Task>, hasPermission: Boolean, 
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kalender noch nicht verbunden", color = Color.White)
-                    Text("NYXO kann deine Termine lesen und vorgeschlagene Änderungen nach deiner ausdrücklichen Bestätigung übernehmen. Ohne Bestätigung wird nichts verändert.", color = Color(0xFF91A4BD), fontSize = 11.sp)
-                    Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) { Text("Android-Kalender verbinden (Lesen & Ändern)") }
+                    Text("Zum Anzeigen deiner Termine benötigt NYXO nur Lesezugriff. Änderungen werden weiterhin erst nach deiner ausdrücklichen Bestätigung übernommen.", color = Color(0xFF91A4BD), fontSize = 11.sp)
+                    Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) { Text("Lesezugriff erlauben") }
                 }
             }
         } else if (loading) Text("Kalender wird geladen …", color = Color(0xFF91A4BD))
+        if (hasPermission && !canWrite) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2A)), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Nur Lesezugriff aktiv", color = Color.White, fontSize = 12.sp)
+                    Text("Termine werden angezeigt. NYXO kann Kalenderänderungen erst nach zusätzlicher Freigabe übernehmen.", color = Color(0xFF91A4BD), fontSize = 11.sp)
+                    TextButton(onClick = onRequestWritePermission) { Text("Änderungszugriff erlauben") }
+                }
+            }
+        }
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF8585), fontSize = 11.sp)
         if (hasPermission && !loading && rows.isEmpty()) Text("In den nächsten 30 Tagen wurden keine Termine oder datierten Aufgaben gefunden.", color = Color(0xFF91A4BD), fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {

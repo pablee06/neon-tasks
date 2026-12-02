@@ -34,6 +34,10 @@ interface TaskDao {
     @Query("UPDATE tasks SET done = :done WHERE id = :id")
     suspend fun setDone(id: Long, done: Boolean): Int
 
+    // Atomarer Wechsel verhindert verlorene Updates bei schnellen Widget-Taps.
+    @Query("UPDATE tasks SET done = CASE WHEN done = 0 THEN 1 ELSE 0 END WHERE id = :id")
+    suspend fun toggleDone(id: Long): Int
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)
 

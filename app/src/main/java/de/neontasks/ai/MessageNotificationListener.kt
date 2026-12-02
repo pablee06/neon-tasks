@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import java.security.MessageDigest
 
 class MessageNotificationListener : NotificationListenerService() {
@@ -14,11 +15,27 @@ class MessageNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         DebugLog.write(this, "LISTENER", "Benachrichtigungszugriff verbunden")
+        scope.launch {
+            try {
+                val pending = de.neontasks.data.AppDatabase.get(applicationContext).pendingMessageDao().getRecoverable()
+                if (pending.isNotEmpty()) {
+                    MessageQueue.recover(applicationContext, pending.map { it.traceId })
+                    DebugLog.write(applicationContext, "QUEUE_RECOVERY", "${pending.size} gespeicherte Nachricht(en) zur Verarbeitung vorgemerkt")
+                }
+            } catch (e: Exception) {
+                DebugLog.write(applicationContext, "QUEUE_RECOVERY_ERROR", "${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
     }
 
     override fun onListenerDisconnected() {
         DebugLog.write(this, "LISTENER", "Benachrichtigungszugriff getrennt")
         super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -57,7 +74,13 @@ class MessageNotificationListener : NotificationListenerService() {
                 val dao = de.neontasks.data.AppDatabase.get(applicationContext).pendingMessageDao()
                 val inserted = dao.insert(de.neontasks.data.PendingMessage(traceId, source, sender, text))
                 if (inserted == -1L) {
-                    DebugLog.write(applicationContext, "DUPLICATE", "TRACE_ID=$traceId | Nachricht bereits in Warteschlange")
+                    val reset = dao.resetFailed(traceId)
+                    if (reset > 0) {
+                        DebugLog.write(applicationContext, "QUEUE_REACTIVATED", "TRACE_ID=$traceId | zuvor fehlgeschlagene Nachricht erneut eingereiht")
+                        MessageQueue.enqueue(applicationContext, traceId)
+                    } else {
+                        DebugLog.write(applicationContext, "DUPLICATE", "TRACE_ID=$traceId | Nachricht bereits in Warteschlange")
+                    }
                 } else {
                     DebugLog.startMessage(applicationContext, traceId, source, sender, text)
                     MessageQueue.enqueue(applicationContext, traceId)

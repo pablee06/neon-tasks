@@ -76,6 +76,7 @@ object CalendarEventManager {
     }
 
     fun update(context: Context, eventId: Long, candidate: JSONObject): Boolean {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("READ_CALENDAR-Berechtigung fehlt")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("WRITE_CALENDAR-Berechtigung fehlt")
         val uri = CalendarContract.Events.CONTENT_URI
         val projection = arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.RRULE, CalendarContract.Events.RDATE, CalendarContract.Events.ORIGINAL_ID)
@@ -93,7 +94,8 @@ object CalendarEventManager {
         } ?: return false
         // Never rewrite an entire recurring series or an event in a calendar without edit access.
         if (calendarId < 0 || oldStart <= 0 || oldEnd <= oldStart || recurrenceRule.isNotBlank() || recurrenceDates.isNotBlank() || originalId > 0L || !calendarCanEdit(context, calendarId)) return false
-        if (candidate.optLong("current_start_epoch_ms", oldStart) != oldStart || candidate.optString("current_title", oldTitle) != oldTitle) {
+        val expectedEnd = candidate.optLong("current_end_epoch_ms", oldEnd)
+        if (candidate.optLong("current_start_epoch_ms", oldStart) != oldStart || expectedEnd != oldEnd || candidate.optString("current_title", oldTitle) != oldTitle) {
             DebugLog.write(context, "CALENDAR_UPDATE_STALE", "eventId=$eventId | Termin wurde seit der Analyse verändert")
             return false
         }

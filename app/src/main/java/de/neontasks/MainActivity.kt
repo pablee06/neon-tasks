@@ -76,12 +76,19 @@ class MainActivity : ComponentActivity() {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
             val decisions by database.pendingDecisionDao().observeAll().collectAsState(initial = emptyList())
-            var calendarPermission by remember { mutableStateOf(
-                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            var calendarReadPermission by remember { mutableStateOf(
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
             ) }
-            val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-                calendarPermission = grants[Manifest.permission.READ_CALENDAR] == true && grants[Manifest.permission.WRITE_CALENDAR] == true
+            var calendarWritePermission by remember { mutableStateOf(
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            ) }
+            val calendarReadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                calendarReadPermission = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                calendarWritePermission = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+            }
+            val calendarWriteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                calendarReadPermission = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                calendarWritePermission = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
             }
             var selectedTab by remember { mutableIntStateOf(if (intent.getBooleanExtra("open_decisions", false)) 5 else 0) }
             var input by remember { mutableStateOf("") }
@@ -137,7 +144,7 @@ class MainActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(Modifier.size(6.dp).background(Success, RoundedCornerShape(50)))
-                                Text("v1.19", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                                Text("v1.22", color = Success, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                             }
                         }
 
@@ -189,8 +196,10 @@ class MainActivity : ComponentActivity() {
                                 2 -> CalendarScreen(
                                     context = this@MainActivity,
                                     tasks = tasks,
-                                    hasPermission = calendarPermission,
-                                    onRequestPermission = { calendarPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) }
+                                    hasPermission = calendarReadPermission,
+                                    canWrite = calendarWritePermission,
+                                    onRequestPermission = { calendarReadLauncher.launch(Manifest.permission.READ_CALENDAR) },
+                                    onRequestWritePermission = { calendarWriteLauncher.launch(Manifest.permission.WRITE_CALENDAR) }
                                 )
                                 3 -> KIZentraleScreen(
                                     tasks = tasks,
@@ -225,6 +234,11 @@ class MainActivity : ComponentActivity() {
                                                         // The transaction prevents a stale/double tap from accepting an already ignored item.
                                                         if (database.pendingDecisionDao().get(decision.id)?.status != "OPEN") {
                                                             -1L
+                                                        } else if (dao.existsOpenTaskByTitleAndDate(title, dueDate, category)) {
+                                                            // The task already exists under a different source/message hash.
+                                                            // Close the decision instead of creating a second copy.
+                                                            database.pendingDecisionDao().setStatus(decision.id, "ACCEPTED")
+                                                            -2L
                                                         } else {
                                                             val insertedId = dao.insert(Task(title = title, source = decision.source, dueDate = dueDate, sourceHash = hash, category = category, estimatedDurationMinutes = duration, effort = effort, location = location, doableFromHome = home, energyLevel = energy, analysisReason = candidate.optString("analysis_reason", "Manuell bestätigt").take(300), sender = decision.sender))
                                                             val persisted = insertedId != -1L || dao.existsBySourceHash(hash)
@@ -351,6 +365,7 @@ private fun TasksScreen(
     val open = tasks.size - done
     val taskById = tasks.associateBy { it.id }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
+    var taskPendingDelete by remember { mutableStateOf<Task?>(null) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DEIN ÜBERBLICK", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
@@ -475,11 +490,30 @@ private fun TasksScreen(
                             if (dependencies.isNotEmpty()) Text("Wartet auf: ${dependencies.joinToString { it.title }}", color = if (blocked) Color(0xFFFFC66D) else Muted, fontSize = 9.sp)
                             if (task.analysisReason.isNotBlank()) Text(task.analysisReason, color = Muted, fontSize = 9.sp, lineHeight = 12.sp)
                         }
-                        IconButton(onClick = { onDelete(task) }) { Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted.copy(alpha = 0.75f)) }
+                        IconButton(onClick = { taskPendingDelete = task }) { Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = Muted.copy(alpha = 0.75f)) }
                     }
                 }
             }
         }
+    }
+    taskPendingDelete?.let { task ->
+        AlertDialog(
+            onDismissRequest = { taskPendingDelete = null },
+            title = { Text("Aufgabe löschen?") },
+            text = { Text("„${task.title}“ wird dauerhaft aus NYXO entfernt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(task)
+                    taskPendingDelete = null
+                }) { Text("Löschen", color = Color(0xFFFF7B86)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskPendingDelete = null }) { Text("Abbrechen") }
+            },
+            containerColor = PanelRaised,
+            titleContentColor = Color.White,
+            textContentColor = Muted
+        )
     }
 }
 
