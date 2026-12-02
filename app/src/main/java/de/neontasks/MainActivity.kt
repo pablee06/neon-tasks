@@ -1,6 +1,9 @@
 package de.neontasks
 
 import android.content.Intent
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.Manifest
 import android.os.Bundle
 import android.os.Build
@@ -60,6 +63,52 @@ import kotlinx.coroutines.Dispatchers
 import androidx.room.withTransaction
 import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import java.util.zip.ZipInputStream
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+
+private fun readManualDocument(context: Context, uri: Uri): Pair<String, String> {
+    val resolver = context.contentResolver
+    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: "Angehängte Datei"
+    val lower = name.lowercase()
+    val raw = resolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw IllegalStateException("Datei ist nicht lesbar")
+    if (raw.size > 15 * 1024 * 1024) throw IllegalArgumentException("Datei ist größer als 15 MB")
+    val text = when {
+        lower.endsWith(".pdf") -> {
+            PDFBoxResourceLoader.init(context)
+            PDDocument.load(raw.inputStream()).use { document -> PDFTextStripper().getText(document) }
+        }
+        lower.endsWith(".docx") -> {
+            val xml = ZipInputStream(raw.inputStream()).use { zip ->
+                var result = ""
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == "word/document.xml") {
+                        result = zip.readBytes().toString(Charsets.UTF_8)
+                        break
+                    }
+                }
+                result
+            }
+            if (xml.isBlank()) throw IllegalArgumentException("DOCX-Datei enthält keinen lesbaren Text")
+            xml.replace(Regex("</w:p>"), "\n").replace(Regex("<w:tab[^>]*/>"), "\t")
+                .replace(Regex("<[^>]+>"), " ")
+                .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&apos;", "'")
+        }
+        lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv") || lower.endsWith(".json") || lower.endsWith(".xml") || lower.endsWith(".html") || lower.endsWith(".htm") || lower.endsWith(".log") -> raw.toString(Charsets.UTF_8)
+        else -> throw IllegalArgumentException("Unterstützt werden PDF, DOCX, TXT, MD, CSV, JSON, XML und HTML")
+    }.trim()
+    if (text.isBlank()) throw IllegalArgumentException("Die Datei enthält keinen lesbaren Text")
+    if (text.length > 30000) throw IllegalArgumentException("Datei ist zu groß. Bitte auf maximal 30.000 Zeichen kürzen")
+    return name to text
+}
 
 private val Background = Color(0xFF070B14)
 private val Panel = Color(0xFF101A2A)
@@ -130,6 +179,28 @@ class MainActivity : ComponentActivity() {
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
             var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
+            var manualAttachmentName by remember { mutableStateOf("") }
+            var manualAttachmentText by remember { mutableStateOf("") }
+            var manualChatBusy by remember { mutableStateOf(false) }
+            var manualChatStatus by remember { mutableStateOf("") }
+            val manualDocumentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                if (uri != null) {
+                    scope.launch {
+                        manualChatStatus = "Datei wird gelesen …"
+                        try {
+                            val (name, content) = withContext(Dispatchers.IO) { readManualDocument(this@MainActivity, uri) }
+                            manualAttachmentName = name
+                            manualAttachmentText = content
+                            manualChatStatus = "Datei geladen (${content.length} Zeichen)."
+                        } catch (error: Exception) {
+                            manualAttachmentName = ""
+                            manualAttachmentText = ""
+                            manualChatStatus = "Datei konnte nicht gelesen werden: ${error.message ?: error.javaClass.simpleName}"
+                        }
+                    }
+                }
+            }
+
 
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Cyan, secondary = Purple, background = Background,
@@ -235,7 +306,51 @@ class MainActivity : ComponentActivity() {
                                     smsEnabled = smsEnabled,
                                     pseudonymizationEnabled = privacyPseudonymsEnabled,
                                     onRefresh = { logs = DebugLog.readMessages(this@MainActivity) },
-                                    onOpenSystem = { selectedTab = 4; logs = DebugLog.readMessages(this@MainActivity) }
+                                    onOpenSystem = { selectedTab = 4; logs = DebugLog.readMessages(this@MainActivity) },
+                                    attachmentName = manualAttachmentName,
+                                    attachmentText = manualAttachmentText,
+                                    manualBusy = manualChatBusy,
+                                    manualStatus = manualChatStatus,
+                                    onPickFile = { manualDocumentPicker.launch(arrayOf("text/*", "application/json", "application/xml", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) },
+                                    onRemoveAttachment = { manualAttachmentName = ""; manualAttachmentText = ""; manualChatStatus = "Datei entfernt." },
+                                    onAnalyzeManual = { content ->
+                                        if (!manualChatBusy && content.isNotBlank()) {
+                                            manualChatBusy = true
+                                            manualChatStatus = "Gemini prüft den Inhalt …"
+                                            scope.launch {
+                                                val traceId = UUID.randomUUID().toString().replace("-", "")
+                                                try {
+                                                    DebugLog.startMessage(this@MainActivity, traceId, "Manueller Chat", "Du", content)
+                                                    val result = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                                        GeminiTaskAnalyzer.analyzeAndSave(this@MainActivity, "Manueller Chat", "Du", content, traceId)
+                                                    }
+                                                    when (result) {
+                                                        de.neontasks.ai.AnalysisOutcome.Processed -> {
+                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Erfolgreich")
+                                                            manualChatStatus = "Analyse abgeschlossen. Aufgaben und Bestätigungsvorschläge findest du in NYXO."
+                                                        }
+                                                        is de.neontasks.ai.AnalysisOutcome.Retry -> {
+                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Fehlgeschlagen", result.reason)
+                                                            manualChatStatus = "Nicht verarbeitet: ${result.reason}. Prüfe den API-Key und versuche es erneut."
+                                                        }
+                                                        is de.neontasks.ai.AnalysisOutcome.Failed -> {
+                                                            DebugLog.finishMessage(this@MainActivity, traceId, "Fehlgeschlagen", result.reason)
+                                                            manualChatStatus = "Gemini-Fehler: ${result.reason}"
+                                                        }
+                                                    }
+                                                    logs = DebugLog.readMessages(this@MainActivity)
+                                                    manualAttachmentName = ""
+                                                    manualAttachmentText = ""
+                                                } catch (error: Exception) {
+                                                    manualChatStatus = "Fehler bei der Analyse: ${error.message ?: error.javaClass.simpleName}"
+                                                    DebugLog.write(this@MainActivity, "MANUAL_CHAT_ERROR", "TRACE_ID=$traceId | ${error.javaClass.simpleName}")
+                                                    logs = DebugLog.readMessages(this@MainActivity)
+                                                } finally {
+                                                    manualChatBusy = false
+                                                }
+                                            }
+                                        }
+                                    }
                                 )
                                 5 -> BenachrichtigungszentraleScreen(
                                     decisions = decisions,
@@ -917,7 +1032,8 @@ private fun SettingsScreen(
                         HelpGuideCard("05 · DATENSCHUTZ UND GEMINI", "Die lokale Pseudonymisierung ist standardmäßig aktiviert. NYXO ersetzt erkannte persönliche Angaben vor dem Versand durch Platzhalter. Die Zuordnung wird nur für die Verarbeitung im Arbeitsspeicher gehalten. Die Erkennung ist nicht vollständig: Prüfe daher, welche Inhalte du an Gemini übermitteln lässt. Die KI-Anfrage benötigt eine Internetverbindung und wird an Google Gemini gesendet.")
                         HelpGuideCard("06 · DEBUG-PROTOKOLL", "Im Bereich DEBUG-PROTOKOLL findest du erkannte Nachrichten und Verarbeitungsschritte. Tippe einen Eintrag an, um Details und Fehler zu sehen. Ausführliche Protokollierung kann zusätzliche Nachrichteninhalte und KI-Daten lokal speichern. Teile einen Export nur nach Prüfung der enthaltenen privaten Inhalte. Der API-Key wird nicht protokolliert.")
                         HelpGuideCard("07 · AUFGABEN UND ERINNERUNGEN", "Aufgaben kannst du direkt auf der Startseite hinzufügen, abhaken oder löschen. Das Widget zeigt deine Aufgaben auch auf dem Android-Startbildschirm. Intelligente Erinnerungen lassen sich in den Einstellungen ein- und ausschalten.")
-                        HelpGuideCard("08 · UPDATES INSTALLIEREN", "Lade die aktuelle APK ausschließlich über die offizielle NYXO-Webseite bzw. das GitHub-Release herunter. Öffne die heruntergeladene APK und bestätige das Update. Verwende dieselbe App-Signatur wie bei der installierten Version. Deinstalliere die alte App nicht vorher: Dabei können lokale Aufgaben und Einstellungen verloren gehen. Erstelle vor größeren Änderungen vorsichtshalber eine Sicherung, sofern verfügbar.")
+                        HelpGuideCard("08 · MANUELLER KI-CHAT", "Öffne die KI-Zentrale. Füge eine Nachricht ein oder hänge eine PDF-, DOCX-, TXT-, MD-, CSV-, JSON-, XML- oder HTML-Datei an. Tippe auf Aufgaben erkennen. Gemini prüft den Inhalt über dieselbe Aufgabenlogik wie eingehende Benachrichtigungen. Unklare Vorschläge musst du weiterhin in der Benachrichtigungszentrale bestätigen. Der ausgewählte Inhalt wird zur Analyse an Google Gemini übertragen.")
+                        HelpGuideCard("09 · UPDATES INSTALLIEREN", "Lade die aktuelle APK ausschließlich über die offizielle NYXO-Webseite bzw. das GitHub-Release herunter. Öffne die heruntergeladene APK und bestätige das Update. Verwende dieselbe App-Signatur wie bei der installierten Version. Deinstalliere die alte App nicht vorher: Dabei können lokale Aufgaben und Einstellungen verloren gehen. Erstelle vor größeren Änderungen vorsichtshalber eine Sicherung, sofern verfügbar.")
                         Text("Hinweis: NYXO speichert Aufgaben und Einstellungen lokal auf dem Gerät. Eine automatische Synchronisierung zwischen Geräten ist nicht eingerichtet.", color = Color(0xFFFFC66D), fontSize = 12.sp)
                     }
                     OutlinedButton(onClick = { showHelpGuide = false }, modifier = Modifier.fillMaxWidth()) { Text("Zurück zu den Einstellungen") }

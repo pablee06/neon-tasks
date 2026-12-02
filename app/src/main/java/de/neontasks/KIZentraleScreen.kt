@@ -44,15 +44,23 @@ fun KIZentraleScreen(
     smsEnabled: Boolean,
     pseudonymizationEnabled: Boolean,
     onRefresh: () -> Unit,
-    onOpenSystem: () -> Unit
+    onOpenSystem: () -> Unit,
+    attachmentName: String,
+    attachmentText: String,
+    manualBusy: Boolean,
+    manualStatus: String,
+    onPickFile: () -> Unit,
+    onRemoveAttachment: () -> Unit,
+    onAnalyzeManual: (String) -> Unit
 ) {
     val openTasks = tasks.count { !it.done }
     val doneTasks = tasks.count { it.done }
     val successful = logs.count { it.status == "Erfolgreich" }
     val failed = logs.count { it.status == "Fehlgeschlagen" || it.status == "Fehler" }
     val running = logs.count { it.status == "Wird verarbeitet" || it.status == "Wird erneut versucht" }
-    val aiReady = hasApiKey && (gmailEnabled || whatsappEnabled || smsEnabled)
+    val aiReady = hasApiKey
     var expanded by remember { mutableStateOf(setOf<String>()) }
+    var manualInput by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -97,6 +105,78 @@ fun KIZentraleScreen(
                         Text("KI konfigurieren  →")
                     }
                 }
+            }
+        }
+
+        // Manual inbox: pasted text and extracted document text use the same guarded analyzer as notifications.
+        Card(
+            colors = CardDefaults.cardColors(containerColor = AiPanel),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, AiPurple.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(AiPurple.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                        Text("✦", color = AiPurple, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("MANUELLER KI-CHAT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Text oder Dokument auf Aufgaben prüfen", color = AiMuted, fontSize = 11.sp)
+                    }
+                    Text("GEMINI", color = AiPurple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(
+                    value = manualInput,
+                    onValueChange = { manualInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 7,
+                    placeholder = { Text("Nachricht hier einfügen …", color = AiMuted) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = AiCyan, unfocusedBorderColor = AiLine,
+                        cursorColor = AiCyan, focusedContainerColor = Color(0xFF0B1421),
+                        unfocusedContainerColor = Color(0xFF0B1421)
+                    )
+                )
+                if (attachmentName.isNotBlank()) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AiPurple.copy(alpha = 0.10f)).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("📎", fontSize = 15.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(attachmentName, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        TextButton(onClick = onRemoveAttachment) { Text("Entfernen", color = AiRed, fontSize = 10.sp) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onPickFile, enabled = !manualBusy, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = AiPurple)) {
+                        Text("Datei anhängen", fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val combined = buildString {
+                                if (manualInput.isNotBlank()) append("MANUELL EINGEFÜGTER TEXT:\n").append(manualInput.trim())
+                                if (attachmentText.isNotBlank()) {
+                                    if (isNotEmpty()) append("\n\n")
+                                    append("INHALT DER ANGEHÄNGTEN DATEI:\n").append(attachmentText)
+                                }
+                            }
+                            onAnalyzeManual(combined)
+                            manualInput = ""
+                        },
+                        enabled = hasApiKey && !manualBusy && (manualInput.isNotBlank() || attachmentText.isNotBlank()),
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = AiCyan, contentColor = Color(0xFF07111D))
+                    ) {
+                        if (manualBusy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF07111D))
+                        else Text("Aufgaben erkennen", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (manualStatus.isNotBlank()) Text(manualStatus, color = AiMuted, fontSize = 11.sp)
+                Text(if (hasApiKey) "Dateien: PDF, DOCX, TXT, MD, CSV, JSON, XML und HTML. NYXO nutzt dieselbe Aufgabenprüfung wie bei Benachrichtigungen. Unklare Vorschläge müssen weiterhin bestätigt werden." else "Zum Analysieren zuerst einen Gemini-API-Key in den Systemeinstellungen hinterlegen.", color = if (hasApiKey) AiMuted else AiAmber, fontSize = 10.sp, lineHeight = 14.sp)
             }
         }
 

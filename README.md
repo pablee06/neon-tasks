@@ -6,7 +6,7 @@ Android/Kotlin-Aufgabenverwaltung mit optionaler Gemini-Nachrichtenanalyse.
 - **Aufgaben**: normale To-do-Verwaltung, Aufgaben hinzufügen, abhaken und löschen.
 - **Plan**: lokale Übersicht und Sortierung offener Aufgaben.
 - **Kalender**: Kalenderansicht und Kalenderintegration.
-- **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus und letzte KI-Verarbeitungsvorgänge.
+- **KI-Zentrale**: Statusübersicht, Gemini-Modell, Nachrichtenquellen, Datenschutzstatus, letzte KI-Verarbeitungsvorgänge und manueller KI-Chat für eingefügte Texte sowie PDF-, DOCX-, TXT-, MD-, CSV-, JSON-, XML- und HTML-Dateien.
 - **Inbox**: dauerhaft gespeicherte Entscheidungen mit Offen-, Übernommen- und Ignoriert-Verlauf.
 - **System**: Gemini API-Key, Quellen-Schalter, Benachrichtigungszugriff und technische Einstellungen.
 
@@ -232,3 +232,12 @@ Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembeding
 - Die vier GitHub Actions Secrets aus `UPDATE-SIGNATUR-ANLEITUNG.md` müssen im Repository eingerichtet sein.
 
 **Hinweis:** Der Workflow baut weiterhin `assembleDebug`, wie im bestehenden Projekt vorgesehen. Diese APK wird mit dem NYXO-Schlüssel signiert, ist aber ein Debug-Build und kein Play-Store-Release-Build.
+
+
+## Manueller KI-Chat (Version 1.30)
+
+- In der KI-Zentrale können Nutzer Text einfügen oder ein Dokument anhängen.
+- Unterstützte Formate: PDF, DOCX, TXT, MD, CSV, JSON, XML und HTML; maximal 30.000 extrahierte Zeichen pro Datei.
+- Der Inhalt wird lokal ausgelesen und anschließend über `GeminiTaskAnalyzer.analyzeAndSave` mit der vorhandenen Aufgabenprüfung verarbeitet.
+- Aufgaben-Deduplizierung, lokale Pseudonymisierung, Debug-Trace und Bestätigungsablauf für mehrdeutige Kandidaten bleiben erhalten.
+- Die Datei wird nicht dauerhaft in NYXO gespeichert; verarbeitet wird der extrahierte Text.
