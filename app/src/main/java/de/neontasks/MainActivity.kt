@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import de.neontasks.ai.DebugLog
 import de.neontasks.ai.MessageLogEntry
 import de.neontasks.ai.GeminiTaskAnalyzer
@@ -664,6 +665,7 @@ private fun SettingsScreen(
     onClearLogs: () -> Unit
 ) {
     val settingsScope = rememberCoroutineScope()
+    var showHelpGuide by remember { mutableStateOf(false) }
     var availableModels by remember { mutableStateOf(GeminiTaskAnalyzer.cachedModels(context)) }
     var selectedModel by remember { mutableStateOf(GeminiTaskAnalyzer.selectedModel(context)) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
@@ -671,6 +673,15 @@ private fun SettingsScreen(
     var modelStatus by remember { mutableStateOf("Ausgewähltes Modell wird zuerst verwendet. Bei temporären Fehlern probiert NYXO automatisch die anderen Modelle.") }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("NEU BEI NYXO?", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Einrichtung und Funktionen erklärt", color = Color.White, fontSize = 13.sp)
+                }
+                Button(onClick = { showHelpGuide = true }) { Text("Anleitung öffnen") }
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("NYXO INTELLIGENCE  //  GEMINI", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -884,6 +895,45 @@ private fun SettingsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showHelpGuide) {
+        Dialog(onDismissRequest = { showHelpGuide = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("NYXO / HANDBUCH", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("Anleitung & Hilfe", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { showHelpGuide = false }) { Text("Schließen", color = Cyan) }
+                    }
+                    HorizontalDivider(color = Line)
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HelpGuideCard("01 · ERSTE EINRICHTUNG", "Öffne die Einstellungen und füge deinen Gemini-API-Key ein. Speichere ihn verschlüsselt. Wähle anschließend ein verfügbares Gemini-Modell. Ohne API-Key funktionieren die normalen Aufgabenfunktionen weiterhin; die KI-Analyse benötigt ihn.")
+                        HelpGuideCard("02 · NACHRICHTEN ERKENNEN", "Aktiviere die gewünschten Quellen Gmail und WhatsApp in den Einstellungen. Tippe danach auf „Android-Benachrichtigungszugriff öffnen“ und erlaube NYXO den Zugriff. Android zeigt nur Benachrichtigungen an, die auf deinem Gerät eingehen.")
+                        HelpGuideCard("03 · VORSCHLÄGE UND ENTSCHEIDUNGEN", "NYXO analysiert passende Benachrichtigungen und legt unsichere oder bestätigungspflichtige Ergebnisse in der Benachrichtigungszentrale ab. Prüfe den Vorschlag und übernimm ihn als Aufgabe oder ignoriere ihn. Kontrolliere Titel und Fälligkeit, bevor du etwas übernimmst.")
+                        HelpGuideCard("04 · KALENDER", "Beim ersten Zugriff fragt Android nach Kalenderberechtigungen. Erlaube den Lesezugriff, damit NYXO Termine anzeigen kann. Schreibzugriff wird benötigt, wenn NYXO einen Termin in deinen Android-Kalender eintragen soll. Du kannst Berechtigungen jederzeit in den Android-App-Einstellungen ändern.")
+                        HelpGuideCard("05 · DATENSCHUTZ UND GEMINI", "Die lokale Pseudonymisierung ist standardmäßig aktiviert. NYXO ersetzt erkannte persönliche Angaben vor dem Versand durch Platzhalter. Die Zuordnung wird nur für die Verarbeitung im Arbeitsspeicher gehalten. Die Erkennung ist nicht vollständig: Prüfe daher, welche Inhalte du an Gemini übermitteln lässt. Die KI-Anfrage benötigt eine Internetverbindung und wird an Google Gemini gesendet.")
+                        HelpGuideCard("06 · DEBUG-PROTOKOLL", "Im Bereich DEBUG-PROTOKOLL findest du erkannte Nachrichten und Verarbeitungsschritte. Tippe einen Eintrag an, um Details und Fehler zu sehen. Ausführliche Protokollierung kann zusätzliche Nachrichteninhalte und KI-Daten lokal speichern. Teile einen Export nur nach Prüfung der enthaltenen privaten Inhalte. Der API-Key wird nicht protokolliert.")
+                        HelpGuideCard("07 · AUFGABEN UND ERINNERUNGEN", "Aufgaben kannst du direkt auf der Startseite hinzufügen, abhaken oder löschen. Das Widget zeigt deine Aufgaben auch auf dem Android-Startbildschirm. Intelligente Erinnerungen lassen sich in den Einstellungen ein- und ausschalten.")
+                        HelpGuideCard("08 · UPDATES INSTALLIEREN", "Lade die aktuelle APK ausschließlich über die offizielle NYXO-Webseite bzw. das GitHub-Release herunter. Öffne die heruntergeladene APK und bestätige das Update. Verwende dieselbe App-Signatur wie bei der installierten Version. Deinstalliere die alte App nicht vorher: Dabei können lokale Aufgaben und Einstellungen verloren gehen. Erstelle vor größeren Änderungen vorsichtshalber eine Sicherung, sofern verfügbar.")
+                        Text("Hinweis: NYXO speichert Aufgaben und Einstellungen lokal auf dem Gerät. Eine automatische Synchronisierung zwischen Geräten ist nicht eingerichtet.", color = Color(0xFFFFC66D), fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { showHelpGuide = false }, modifier = Modifier.fillMaxWidth()) { Text("Zurück zu den Einstellungen") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpGuideCard(title: String, body: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+            Text(body, color = Color(0xFFD4DFEC), fontSize = 13.sp, lineHeight = 19.sp)
+        }
     }
 }
 

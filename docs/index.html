@@ -67,6 +67,15 @@
     .step h3{font-size:14px;margin:0 0 7px}
     .step p{font-size:12px;color:var(--muted);margin:0}
     .notice{border:1px solid #29394b;background:rgba(13,20,30,.75);padding:18px 20px;border-radius:12px;color:#aebdce;font-size:12px;margin-top:22px}
+
+    .help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+    .help-card{padding:21px;border:1px solid var(--line);border-radius:14px;background:rgba(15,23,34,.72)}
+    .help-card h3{font-size:14px;margin:0 0 9px;color:#eaf5ff}
+    .help-card p{font-size:12px;color:var(--muted);margin:0;line-height:1.75}
+    .help-card strong{color:#d8eaf7}
+    .help-note{border:1px solid rgba(255,198,109,.25);background:rgba(255,198,109,.06);padding:17px 19px;border-radius:12px;color:#d6c6a9;font-size:12px;line-height:1.7;margin-top:16px}
+    @media(max-width:760px){.help-grid{grid-template-columns:1fr}}
+
     footer{border-top:1px solid rgba(120,160,200,.12);padding:25px 0 35px;color:#708198;font-size:11px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     footer a{color:#a7bacd}
     .error{color:#ffbd83}
@@ -78,7 +87,7 @@
   <div class="wrap">
     <header>
       <a class="brand" href="#" aria-label="NYXO Startseite"><span class="mark">N</span><span>NYXO</span></a>
-      <nav class="nav"><a href="#funktionen">Funktionen</a><a href="#download">Download</a><a href="#installation">Installation</a></nav>
+      <nav class="nav"><a href="#funktionen">Funktionen</a><a href="#download">Download</a><a href="#installation">Installation</a><a href="#hilfe">Hilfe</a></nav>
     </header>
 
     <main>
@@ -145,6 +154,23 @@
           <article class="step"><h3>NYXO einrichten</h3><p>Installiere die App und erteile nur die Berechtigungen, die du tatsächlich verwenden möchtest.</p></article>
         </div>
         <div class="notice"><strong>Hinweis:</strong> NYXO benötigt Android 8.0 oder neuer. Bei einer Installation außerhalb des Play Stores zeigt Android möglicherweise eine Sicherheitswarnung. Installiere APKs nur, wenn du der Quelle vertraust. Für KI-Funktionen können Internetzugang und ein eigener Gemini-API-Schlüssel erforderlich sein. Die App-Daten werden nicht automatisch zwischen verschiedenen Geräten synchronisiert.</div>
+      </section>
+
+      <section class="section" id="hilfe">
+        <div class="section-head"><div><div class="eyebrow">NYXO handbook</div><h2>Hilfe & Einrichtung</h2><p class="muted" style="font-size:13px;line-height:1.7;max-width:680px">Hier findest du die wichtigsten Schritte zur Einrichtung und Hinweise zu den Funktionen. Die Anleitung gilt für die Android-App.</p></div></div>
+        <div class="help-grid">
+          <article class="help-card"><h3>01 · Erste Einrichtung</h3><p>Öffne in NYXO den Bereich <strong>Einstellungen</strong>. Füge deinen Gemini-API-Key ein und speichere ihn über die Schaltfläche. Der Schlüssel wird in der App verschlüsselt gespeichert. Ohne API-Key kannst du Aufgaben weiterhin manuell verwalten; die KI-Analyse benötigt einen gültigen Schlüssel und eine Internetverbindung.</p></article>
+          <article class="help-card"><h3>02 · Gemini-Modell auswählen</h3><p>Wähle in den Einstellungen ein verfügbares Modell. Über „Kostenlose Modelle aktualisieren“ kann NYXO die für deinen API-Key verfügbaren Modelle erneut bei Google abfragen. Verfügbarkeit und Kontingente hängen von Google und deinem API-Key ab.</p></article>
+          <article class="help-card"><h3>03 · Benachrichtigungszugriff</h3><p>Aktiviere die gewünschten Nachrichtenquellen in NYXO. Öffne anschließend über „Android-Benachrichtigungszugriff öffnen“ die Android-Systemeinstellungen und erlaube NYXO den Zugriff. Ohne diese Berechtigung kann NYXO eingehende Benachrichtigungen nicht auswerten. Es werden nur Benachrichtigungen verarbeitet, die Android an NYXO weitergibt.</p></article>
+          <article class="help-card"><h3>04 · Vorschläge prüfen</h3><p>KI-Ergebnisse, die eine Bestätigung benötigen, findest du in der <strong>Inbox / Benachrichtigungszentrale</strong>. Lies den Vorschlag durch und entscheide, ob daraus eine Aufgabe werden soll oder ob du ihn ignorierst. Kontrolliere insbesondere Titel und Fälligkeit.</p></article>
+          <article class="help-card"><h3>05 · Kalenderberechtigungen</h3><p>Beim Verwenden der Kalenderfunktionen kann Android nach Lese- und Schreibberechtigungen fragen. Der Lesezugriff ermöglicht das Anzeigen von Kalendereinträgen. Der Schreibzugriff wird benötigt, wenn NYXO Termine in deinen Android-Kalender eintragen soll. Berechtigungen kannst du später in den Android-App-Einstellungen ändern.</p></article>
+          <article class="help-card"><h3>06 · Datenschutz & Gemini</h3><p>Die lokale Pseudonymisierung ist standardmäßig aktiviert. NYXO versucht, erkannte Namen, E-Mail-Adressen, Telefonnummern und weitere Angaben vor dem Versand durch Platzhalter zu ersetzen. Die Erkennung ist nicht vollständig. Inhalte, die zur KI-Analyse gesendet werden, werden an Google Gemini übertragen. Prüfe deshalb, welche Quellen und Inhalte du freigibst.</p></article>
+          <article class="help-card"><h3>07 · Debug-Protokoll</h3><p>Im Bereich <strong>DEBUG-PROTOKOLL</strong> kannst du Verarbeitungsvorgänge ansehen. Tippe einen Eintrag an, um Details und mögliche Fehler zu öffnen. Ausführliche Logs können private Nachrichteninhalte enthalten. Prüfe einen Export, bevor du ihn weitergibst. Der API-Key wird nicht protokolliert.</p></article>
+          <article class="help-card"><h3>08 · Aufgaben & Widget</h3><p>Erstelle Aufgaben direkt im Aufgabenbereich, markiere sie als erledigt oder lösche sie. Das NYXO-Widget kann auf dem Android-Startbildschirm platziert werden. Je nach Android-Version hältst du dafür einen freien Bereich des Startbildschirms gedrückt und wählst „Widgets“ aus.</p></article>
+          <article class="help-card"><h3>09 · App aktualisieren</h3><p>Lade die aktuelle APK über den Downloadbereich dieser Seite. Öffne nach Abschluss des Downloads die APK und bestätige die Installation des Updates. Die neue APK muss mit derselben Signatur wie die installierte Version signiert sein. Deinstalliere die vorhandene App nicht vorher, da dadurch lokale Aufgaben und Einstellungen verloren gehen können.</p></article>
+          <article class="help-card"><h3>10 · Daten & Gerätewechsel</h3><p>Aufgaben und Einstellungen werden lokal auf deinem Gerät gespeichert. Es gibt keine automatische Synchronisierung zwischen mehreren Geräten. Eine Neuinstallation oder das Löschen der App-Daten kann lokale Inhalte entfernen. Bewahre wichtige Informationen daher zusätzlich sicher auf.</p></article>
+        </div>
+        <div class="help-note"><strong>Wichtig:</strong> Installiere APK-Dateien nur aus einer Quelle, der du vertraust. Android kann bei Apps außerhalb des Play Stores eine Sicherheitswarnung anzeigen. NYXO benötigt Android 8.0 oder neuer. KI-Funktionen übertragen die dafür ausgewählten Inhalte an Google Gemini.</div>
       </section>
     </main>
 

@@ -212,6 +212,15 @@ Hinweis: Bereits in älteren Versionen gespeicherte Protokolle werden durch dies
 Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembedingungen aus. Energiesparmodus, erzwungenes Stoppen der App, fehlende Netzwerkverbindung und Hersteller-Beschränkungen können die Ausführung verzögern. Eine sofortige Ausführung zu einer exakt festgelegten Uhrzeit wird dadurch nicht garantiert.
 
 
+## NYXO 1.29 – Anleitung & Hilfe
+
+- In den bestehenden Einstellungen gibt es jetzt den Button „Anleitung öffnen“. Er öffnet ein internes, scrollbares Handbuch, ohne einen zusätzlichen Hauptnavigationseintrag anzulegen.
+- Das Handbuch erklärt Ersteinrichtung, Gemini-Modell, Benachrichtigungszugriff, Inbox-Entscheidungen, Kalenderberechtigungen, Pseudonymisierung, Debug-Protokoll, Aufgaben/Widget und App-Updates.
+- Die GitHub-Pages-Webseite enthält einen eigenen Navigationspunkt „Hilfe“ mit einer ausführlichen, mobiloptimierten Anleitung.
+- Bestehende Aufgaben-, KI-, Kalender-, Datenbank- und Hintergrundfunktionen wurden nicht absichtlich verändert.
+- Keine Datenbankmigration.
+- Version 1.29 / versionCode 30.
+
 ## GitHub Release und Downloadseite
 
 - Die Downloadseite liegt unter `docs/` und ist für GitHub Pages vorbereitet.
