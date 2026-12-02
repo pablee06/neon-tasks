@@ -67,7 +67,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         private const val CHANNEL = "nyxo_smart_reminders"
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<ReminderWorker>(12, TimeUnit.HOURS).build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("nyxo-smart-reminders", ExistingPeriodicWorkPolicy.UPDATE, request)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("nyxo-smart-reminders", ExistingPeriodicWorkPolicy.KEEP, request)
         }
         fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork("nyxo-smart-reminders") }
     }

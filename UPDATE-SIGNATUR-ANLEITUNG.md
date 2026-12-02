@@ -1,6 +1,6 @@
 # NYXO – dauerhaft signierte Updates
 
-Die App-ID bleibt `de.neontasks`; Version wurde auf 1.6 / Code 7 erhöht. Die Room-Datenbankdatei bleibt `neon_tasks.db`. Ein normales Update mit gleicher Signatur und Paket-ID behält App-Daten.
+Die App-ID bleibt `de.neontasks`; die Room-Datenbankdatei bleibt `neon_tasks.db`. Ein normales Update mit gleicher Signatur und Paket-ID behält App-Daten. Die aktuelle Versionsnummer steht in `app/build.gradle.kts`.
 
 ## Einmalige Einrichtung der dauerhaften Signatur
 

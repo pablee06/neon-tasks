@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <meta name="description" content="NYXO – dein persönliches Organisationssystem. Lade die aktuelle Android-Version herunter.">
+  <title>NYXO — Dein System. Deine Kontrolle.</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <style>
+    :root{color-scheme:dark;--bg:#080b12;--panel:#101722;--panel2:#0c121c;--line:#1d2b3b;--cyan:#5ee7f5;--blue:#6c8cff;--muted:#91a0b4;--text:#edf5ff;--green:#68e0ae}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:radial-gradient(ellipse at 75% 0%,rgba(53,110,160,.17),transparent 36%),radial-gradient(ellipse at 0% 40%,rgba(43,75,132,.13),transparent 35%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(rgba(120,170,210,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,210,.08) 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+    a{color:inherit;text-decoration:none}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto;position:relative}
+    header{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(120,160,200,.12)}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.22em;font-size:19px}
+    .mark{width:34px;height:34px;border:1px solid rgba(94,231,245,.65);border-radius:10px;display:grid;place-items:center;color:var(--cyan);font-size:18px;box-shadow:0 0 24px rgba(94,231,245,.15)}
+    .nav{display:flex;gap:28px;color:var(--muted);font-size:13px}
+    .nav a:hover{color:var(--cyan)}
+    .hero{padding:94px 0 76px;display:grid;grid-template-columns:1.15fr .85fr;gap:50px;align-items:center}
+    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+    .pulse{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+    h1{font-size:clamp(48px,7vw,82px);line-height:.98;letter-spacing:-.065em;margin:23px 0 22px;font-weight:850}
+    h1 span{color:var(--cyan);text-shadow:0 0 34px rgba(94,231,245,.2)}
+    .lead{max-width:570px;color:#aab8ca;font-size:17px;line-height:1.8}
+    .actions{display:flex;gap:13px;flex-wrap:wrap;margin-top:32px}
+    .btn{min-height:50px;padding:0 21px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:750;font-size:14px;transition:.2s;border:1px solid var(--line)}
+    .btn-primary{background:linear-gradient(110deg,#5ee7f5,#8ab9ff);color:#071019;border:0;box-shadow:0 8px 34px rgba(94,231,245,.17)}
+    .btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(94,231,245,.25)}
+    .btn-quiet{background:rgba(255,255,255,.025);color:#d7e4f4}
+    .btn-quiet:hover{border-color:#4b6a85}
+    .device{min-height:360px;display:grid;place-items:center;position:relative}
+    .orb{position:absolute;width:270px;height:270px;border-radius:50%;background:radial-gradient(circle,rgba(69,177,221,.16),rgba(70,105,200,.06) 45%,transparent 70%);filter:blur(8px)}
+    .device-card{width:min(310px,100%);padding:22px;border:1px solid #263d50;border-radius:23px;background:linear-gradient(145deg,rgba(21,34,49,.96),rgba(9,15,25,.96));box-shadow:0 25px 90px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.05);transform:rotate(3deg);position:relative}
+    .device-top{display:flex;justify-content:space-between;color:#91a9bc;font-size:10px;letter-spacing:.18em}
+    .device-logo{font-size:35px;font-weight:900;letter-spacing:.2em;color:var(--cyan);margin:23px 0 4px}
+    .device-sub{font-size:10px;letter-spacing:.18em;color:#8da0b7}
+    .mini-line{height:1px;background:#243648;margin:23px 0}
+    .task{display:flex;align-items:center;gap:10px;padding:10px 0;color:#d9e8f6;font-size:12px}
+    .check{width:15px;height:15px;border:1px solid #5ee7f5;border-radius:5px;display:grid;place-items:center;color:var(--cyan);font-size:10px}
+    .task small{margin-left:auto;color:#6f879c;font-size:9px}
+    .section{padding:26px 0 78px}
+    .section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:22px}
+    h2{font-size:26px;letter-spacing:-.035em;margin:0}
+    .muted{color:var(--muted)}
+    .release{display:grid;grid-template-columns:1fr auto;gap:22px;align-items:center;padding:27px;border:1px solid rgba(94,231,245,.27);border-radius:17px;background:linear-gradient(120deg,rgba(20,37,52,.9),rgba(13,20,31,.94));box-shadow:0 15px 55px rgba(0,0,0,.18)}
+    .release-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);font-weight:800}
+    .version{font-size:34px;letter-spacing:-.05em;font-weight:850;margin:5px 0}
+    .meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+    .status{display:inline-flex;align-items:center;gap:7px;color:var(--green)}
+    .status:before{content:"";width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 9px var(--green)}
+    .download-area{text-align:right}
+    .download-area .btn{min-width:190px}
+    .size-note{font-size:11px;color:var(--muted);margin-top:9px}
+    .state{color:var(--muted);font-size:13px;margin-top:12px}
+    .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+    .feature{padding:22px;border:1px solid var(--line);border-radius:14px;background:rgba(15,23,34,.72)}
+    .feature-icon{width:35px;height:35px;border-radius:10px;background:rgba(94,231,245,.09);color:var(--cyan);display:grid;place-items:center;font-size:17px;margin-bottom:15px}
+    .feature h3{font-size:15px;margin:0 0 7px}
+    .feature p{font-size:13px;color:var(--muted);margin:0;line-height:1.7}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:step}
+    .step{padding:20px;border-left:1px solid #294256;background:linear-gradient(90deg,rgba(19,31,45,.65),transparent)}
+    .step:before{counter-increment:step;content:"0" counter(step);display:block;color:var(--cyan);font-size:11px;letter-spacing:.18em;margin-bottom:12px;font-weight:800}
+    .step h3{font-size:14px;margin:0 0 7px}
+    .step p{font-size:12px;color:var(--muted);margin:0}
+    .notice{border:1px solid #29394b;background:rgba(13,20,30,.75);padding:18px 20px;border-radius:12px;color:#aebdce;font-size:12px;margin-top:22px}
+    footer{border-top:1px solid rgba(120,160,200,.12);padding:25px 0 35px;color:#708198;font-size:11px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    footer a{color:#a7bacd}
+    .error{color:#ffbd83}
+    @media(max-width:760px){.hero{grid-template-columns:1fr;padding:68px 0 45px;gap:25px}.device{min-height:300px}.nav{gap:15px}.features,.steps{grid-template-columns:1fr}.release{grid-template-columns:1fr}.download-area{text-align:left}.section-head{display:block}.section-head .muted{margin-top:7px}}
+    @media(max-width:430px){.wrap{width:min(100% - 28px,1120px)}header{height:68px}.nav a:first-child{display:none}.hero{padding-top:55px}h1{font-size:52px}.lead{font-size:15px}.release{padding:20px}.version{font-size:29px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#" aria-label="NYXO Startseite"><span class="mark">N</span><span>NYXO</span></a>
+      <nav class="nav"><a href="#funktionen">Funktionen</a><a href="#download">Download</a><a href="#installation">Installation</a></nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <div class="eyebrow"><span class="pulse"></span> Personal organization system</div>
+          <h1>Bring dein<br><span>System</span> in<br>Ordnung.</h1>
+          <p class="lead">NYXO bündelt Aufgaben, Entscheidungen und wichtige Informationen an einem Ort. Weniger suchen. Mehr Überblick. Dein persönliches Organisationssystem für Android.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="#download">↓&nbsp; Aktuelle Version laden</a>
+            <a class="btn btn-quiet" href="#funktionen">NYXO entdecken&nbsp; ↗</a>
+          </div>
+        </div>
+        <div class="device" aria-hidden="true">
+          <div class="orb"></div>
+          <div class="device-card">
+            <div class="device-top"><span>NYXO / SYSTEM</span><span>ONLINE ●</span></div>
+            <div class="device-logo">NYXO</div>
+            <div class="device-sub">YOUR DAY. UNDER CONTROL.</div>
+            <div class="mini-line"></div>
+            <div class="task"><span class="check">✓</span> Projekt planen <small>HEUTE</small></div>
+            <div class="task"><span class="check"></span> Rückmeldung geben <small>OFFEN</small></div>
+            <div class="task"><span class="check"></span> Termin vorbereiten <small>MORGEN</small></div>
+            <div class="mini-line"></div>
+            <div class="device-top"><span>FOCUS</span><span>03 TASKS</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="download">
+        <div class="section-head">
+          <div><div class="eyebrow">Latest release</div><h2>Die aktuelle Version</h2></div>
+          <div class="muted" style="font-size:12px">Direkt aus dem offiziellen GitHub-Release</div>
+        </div>
+        <div class="release">
+          <div>
+            <div class="release-label">NYXO FOR ANDROID</div>
+            <div class="version" id="version">Version wird geladen …</div>
+            <div class="meta"><span class="status" id="releaseStatus">Suche nach Updates</span><span id="releaseDate"></span></div>
+            <div class="state" id="releaseNotes">Die Seite prüft automatisch, ob eine neue Version verfügbar ist.</div>
+          </div>
+          <div class="download-area">
+            <a class="btn btn-primary" id="downloadButton" href="https://github.com/pablee06/neon-tasks/releases/latest" rel="noopener">Release öffnen&nbsp; ↗</a>
+            <div class="size-note" id="fileInfo">Android · APK-Download</div>
+          </div>
+        </div>
+        <div class="state" id="loadError" role="status"></div>
+      </section>
+
+      <section class="section" id="funktionen">
+        <div class="section-head"><div><div class="eyebrow">Built for clarity</div><h2>Ein Ort für deinen Überblick.</h2></div></div>
+        <div class="features">
+          <article class="feature"><div class="feature-icon">⌁</div><h3>Aufgaben & Entscheidungen</h3><p>Halte fest, was zu tun ist, und verliere wichtige Entscheidungen nicht aus den Augen.</p></article>
+          <article class="feature"><div class="feature-icon">◈</div><h3>Intelligente Unterstützung</h3><p>KI-Funktionen können dich dabei unterstützen, relevante Informationen in Aufgaben zu verwandeln.</p></article>
+          <article class="feature"><div class="feature-icon">▦</div><h3>Dein persönlicher Bereich</h3><p>Deine App-Daten bleiben lokal auf deinem Gerät. Jeder Nutzer verwaltet seinen eigenen Bereich.</p></article>
+        </div>
+      </section>
+
+      <section class="section" id="installation">
+        <div class="section-head"><div><div class="eyebrow">Quick setup</div><h2>In wenigen Schritten startklar.</h2></div></div>
+        <div class="steps">
+          <article class="step"><h3>APK herunterladen</h3><p>Tippe oben auf „APK herunterladen“ und warte, bis der Download abgeschlossen ist.</p></article>
+          <article class="step"><h3>Installation erlauben</h3><p>Öffne die APK. Android fragt gegebenenfalls, ob dein Browser Apps installieren darf.</p></article>
+          <article class="step"><h3>NYXO einrichten</h3><p>Installiere die App und erteile nur die Berechtigungen, die du tatsächlich verwenden möchtest.</p></article>
+        </div>
+        <div class="notice"><strong>Hinweis:</strong> NYXO benötigt Android 8.0 oder neuer. Bei einer Installation außerhalb des Play Stores zeigt Android möglicherweise eine Sicherheitswarnung. Installiere APKs nur, wenn du der Quelle vertraust. Für KI-Funktionen können Internetzugang und ein eigener Gemini-API-Schlüssel erforderlich sein. Die App-Daten werden nicht automatisch zwischen verschiedenen Geräten synchronisiert.</div>
+      </section>
+    </main>
+
+    <footer><span>© <span id="year"></span> NYXO · Personal organization system</span><span><a href="https://github.com/pablee06/neon-tasks" target="_blank" rel="noopener">GitHub-Projekt</a> · <a href="https://github.com/pablee06/neon-tasks/releases" target="_blank" rel="noopener">Alle Versionen</a></span></footer>
+  </div>
+
+  <script>
+    const OWNER = "pablee06";
+    const REPO = "neon-tasks";
+    const API = `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`;
+    const $ = (id) => document.getElementById(id);
+    $("year").textContent = new Date().getFullYear();
+
+    function formatDate(value) {
+      if (!value) return "";
+      return new Intl.DateTimeFormat("de-DE", { day:"2-digit", month:"long", year:"numeric" }).format(new Date(value));
+    }
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes)) return "";
+      return bytes >= 1024*1024 ? (bytes/1024/1024).toFixed(1).replace(".",",")+" MB" : Math.round(bytes/1024)+" KB";
+    }
+    async function loadLatestRelease() {
+      try {
+        const response = await fetch(API, { headers: { "Accept":"application/vnd.github+json" }, cache:"no-store" });
+        if (response.status === 404) throw new Error("Noch kein GitHub-Release veröffentlicht.");
+        if (!response.ok) throw new Error("GitHub antwortet gerade nicht (HTTP " + response.status + ").");
+        const release = await response.json();
+        const apk = (release.assets || []).find(asset => asset.name.toLowerCase().endsWith(".apk"));
+        $("version").textContent = release.tag_name || release.name || "Aktuelle Version";
+        $("releaseStatus").textContent = release.prerelease ? "Vorabversion" : "Aktuell verfügbar";
+        $("releaseDate").textContent = release.published_at ? "Veröffentlicht am " + formatDate(release.published_at) : "";
+        const notes = (release.body || "").trim();
+        $("releaseNotes").textContent = notes ? notes.replace(/[#*_`]/g,"").slice(0,220) : "Die neueste NYXO-Version steht zum Download bereit.";
+        if (apk) {
+          $("downloadButton").href = apk.browser_download_url;
+          $("downloadButton").textContent = "↓  APK herunterladen";
+          $("fileInfo").textContent = "APK · " + formatBytes(apk.size);
+        } else {
+          $("downloadButton").href = release.html_url;
+          $("downloadButton").textContent = "Release öffnen  ↗";
+          $("fileInfo").textContent = "Für dieses Release wurde keine APK gefunden.";
+        }
+        $("loadError").textContent = "";
+      } catch (error) {
+        $("version").textContent = "Noch nicht verfügbar";
+        $("releaseStatus").textContent = "Release-Status unbekannt";
+        $("releaseStatus").classList.remove("status");
+        $("releaseNotes").textContent = "Die Versionsdaten konnten nicht geladen werden.";
+        $("downloadButton").href = `https://github.com/${OWNER}/${REPO}/releases/latest`;
+        $("downloadButton").textContent = "GitHub-Releases öffnen  ↗";
+        $("loadError").textContent = error.message;
+      }
+    }
+    loadLatestRelease();
+    setInterval(loadLatestRelease, 5 * 60 * 1000);
+  </script>
+</body>
+</html>

@@ -23,7 +23,6 @@ object DebugLog {
     private const val PREFS = "neon_debug_logs"
     private const val LOG_KEY = "message_entries"
     private const val MAX_ENTRIES = 120
-    private const val MAX_ENTRY_CHARS = 12000
     private val tracePattern = Regex("TRACE_ID=([a-fA-F0-9]+)")
 
     fun verboseEnabled(context: Context): Boolean =
@@ -63,9 +62,15 @@ object DebugLog {
 
     fun write(context: Context, tag: String, message: String) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.GERMANY).format(Date())
-        val safeMessage = message.take(MAX_ENTRY_CHARS)
-        val line = "$timestamp [$tag] $safeMessage"
+        // Call sites may pass task titles, message excerpts, exception text, calendar
+        // subjects or automation phrases. None of that belongs in a diagnostic log.
+        // Retain only the correlation ID and the fixed event tag.
         val traceId = tracePattern.find(message)?.groupValues?.getOrNull(1)
+        val safeMessage = buildString {
+            if (traceId != null) append("TRACE_ID=$traceId | ")
+            append("Details aus Datenschutzgründen ausgeblendet")
+        }
+        val line = "$timestamp [$tag] $safeMessage"
         synchronized(this) {
             val prefs = prefs(context)
             val array = readArray(prefs.getString(LOG_KEY, "[]"))
@@ -84,7 +89,7 @@ object DebugLog {
                     .put("traceId", "system-${System.currentTimeMillis()}-${array.length()}")
                     .put("source", "System")
                     .put("sender", tag)
-                    .put("message", message.take(1000))
+                    .put("message", "Details aus Datenschutzgründen ausgeblendet")
                     .put("timestamp", System.currentTimeMillis())
                     .put("status", if (tag.contains("ERROR") || tag.contains("FAILURE")) "Fehler" else "Info")
                     .put("details", JSONArray().put(line))
@@ -93,6 +98,7 @@ object DebugLog {
                 prefs.edit().putString(LOG_KEY, array.toString()).apply()
             }
         }
+        // Logcat receives the same content-free diagnostic line as the in-app log.
         Log.d("NEON_TASKS", line)
     }
 
@@ -103,8 +109,11 @@ object DebugLog {
             findEntry(array, traceId)?.let { entry ->
                 entry.put("status", status)
                 if (!detail.isNullOrBlank()) {
+                    // Result details can contain model output or original message text.
+                    // Keep the fact that a result was recorded, never its free-form value.
                     val details = entry.optJSONArray("details") ?: JSONArray().also { entry.put("details", it) }
-                    details.put("${SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.GERMANY).format(Date())} [RESULT] $detail")
+                    val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.GERMANY).format(Date())
+                    details.put("$timestamp [RESULT] Ergebnisdetails aus Datenschutzgründen ausgeblendet")
                 }
                 prefs.edit().putString(LOG_KEY, array.toString()).apply()
             }

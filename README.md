@@ -188,3 +188,38 @@ Das Debug-Protokoll gruppiert technische Ereignisse anhand der Trace-ID zu einem
 - Die visuelle Hierarchie der Überschriften und Inhalte bleibt erhalten; die Änderung betrifft ausschließlich die Darstellung.
 - Keine Datenbankmigration und keine Änderung an Aufgaben-, KI-, Kalender-, Benachrichtigungs- oder Hintergrundlogik.
 - Version 1.26 / VersionCode 27.
+
+
+## NYXO 1.27 (versionCode 28)
+
+- Datenschutz: Freitext aus Diagnoseaufrufen wird nicht mehr in den In-App-Protokollen oder Logcat gespeichert.
+- Diagnoseeinträge behalten Ereignistag, Zeitstempel und Trace-ID zur technischen Zuordnung.
+- Ergebnisdetails, Fehlertexte, Aufgaben-/Kalendertitel und Automationsphrasen werden nicht mehr als freie Logtexte persistiert.
+- Versionsnummer auf 1.27 und versionCode auf 28 erhöht.
+- Keine Datenbankmigration und keine Änderung an KI-, Aufgaben- oder Kalenderlogik.
+
+Hinweis: Bereits in älteren Versionen gespeicherte Protokolle werden durch dieses Update nicht automatisch bereinigt. Sie sollten in NYXO vor dem Update/der Weitergabe manuell gelöscht werden. Die bereits gespeicherten Logeinträge können weiterhin sensible Inhalte enthalten.
+
+
+## NYXO 1.28 – Hintergrund- und Wiederherstellungszuverlässigkeit
+
+- Die periodische Erinnerungsarbeit wird beim wiederholten App-Start nicht mehr mit `UPDATE` neu terminiert. `KEEP` erhält den bereits geplanten Lauf und verhindert, dass häufiges Öffnen der App den nächsten Erinnerungszeitpunkt immer wieder verschiebt. Beim bewussten Aktivieren nach einer Deaktivierung wird die Arbeit weiterhin neu angelegt.
+- Beim Öffnen der App werden lokal gespeicherte, noch nicht endgültig fehlgeschlagene Nachrichten zusätzlich zur Listener-Wiederherstellung erneut an WorkManager übergeben. So hängt die Wiederaufnahme nach einem Prozessabbruch nicht ausschließlich davon ab, dass der Notification Listener zuerst verbunden wird.
+- Die Wiederherstellung verwendet weiterhin eindeutige WorkManager-Arbeit mit `KEEP`; bereits aktive Verarbeitung wird nicht parallel dupliziert.
+- Keine Room-Schemamigration. Vorhandene Aufgaben und Entscheidungen bleiben erhalten.
+- Version 1.28 / versionCode 29.
+
+Hinweis: WorkManager führt Hintergrundarbeit abhängig von Android-Systembedingungen aus. Energiesparmodus, erzwungenes Stoppen der App, fehlende Netzwerkverbindung und Hersteller-Beschränkungen können die Ausführung verzögern. Eine sofortige Ausführung zu einer exakt festgelegten Uhrzeit wird dadurch nicht garantiert.
+
+
+## GitHub Release und Downloadseite
+
+- Die Downloadseite liegt unter `docs/` und ist für GitHub Pages vorbereitet.
+- Aktiviere im Repository **Settings → Pages → Deploy from a branch → main → /docs**.
+- Der Workflow baut die APK mit dem in `app/build.gradle.kts` konfigurierten NYXO-Signaturschlüssel.
+- Nach erfolgreicher Signaturprüfung wird die APK zusätzlich als GitHub Actions-Artefakt gespeichert und an ein GitHub Release `v<versionName>` angehängt.
+- Die Website liest das neueste Release über die öffentliche GitHub-API und bietet dessen APK automatisch an.
+- Für jede neue App-Version müssen `versionCode` und `versionName` in `app/build.gradle.kts` erhöht werden. Die `versionCode` muss bei Android-Updates immer größer werden.
+- Die vier GitHub Actions Secrets aus `UPDATE-SIGNATUR-ANLEITUNG.md` müssen im Repository eingerichtet sein.
+
+**Hinweis:** Der Workflow baut weiterhin `assembleDebug`, wie im bestehenden Projekt vorgesehen. Diese APK wird mit dem NYXO-Schlüssel signiert, ist aber ein Debug-Build und kein Play-Store-Release-Build.

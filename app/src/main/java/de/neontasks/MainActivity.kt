@@ -52,7 +52,10 @@ import de.neontasks.data.PendingDecision
 import org.json.JSONObject
 import java.security.MessageDigest
 import de.neontasks.ai.ReminderWorker
+import de.neontasks.ai.MessageQueue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import androidx.room.withTransaction
 import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
@@ -78,6 +81,20 @@ class MainActivity : ComponentActivity() {
         if (reminderPrefs.getBoolean("smart_reminders_enabled", true)) ReminderWorker.schedule(this) else ReminderWorker.cancel(this)
         val database = AppDatabase.get(this)
         val dao = database.taskDao()
+        // Recover durable messages when the user opens NYXO, even if the notification
+        // listener has not reconnected yet. WorkManager's unique-work KEEP policy
+        // prevents this from creating duplicate active workers.
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val pending = database.pendingMessageDao().getRecoverable()
+                if (pending.isNotEmpty()) {
+                    MessageQueue.recover(applicationContext, pending.map { it.traceId })
+                    DebugLog.write(applicationContext, "APP_QUEUE_RECOVERY", "${pending.size} gespeicherte Nachricht(en) erneut zur Verarbeitung vorgemerkt")
+                }
+            } catch (error: Exception) {
+                DebugLog.write(applicationContext, "APP_QUEUE_RECOVERY_ERROR", error.javaClass.simpleName)
+            }
+        }
         setContent {
             val tasks by dao.observeAll().collectAsState(initial = emptyList())
             val rules by database.automationRuleDao().observeAll().collectAsState(initial = emptyList())
