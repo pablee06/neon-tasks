@@ -264,3 +264,17 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - KI-Protokolle zeigen verständliche, datensparsame Gründe, wenn keine Aufgabe erstellt wurde (z. B. nicht aufgabenrelevant, mehrdeutig/Bestätigung nötig, Duplikat, fehlender Titel, Automatisierungsregel oder technischer Fehler).
 - Der manuelle Gemini-Chat protokolliert ebenfalls, ob Aktionen geliefert und ausgeführt wurden oder warum keine Aufgabe entstanden ist. Nachrichteninhalte und API-Schlüssel werden nicht in die technischen Diagnose-Details kopiert.
 - Versionsnummer: 1.33; versionCode: 34.
+
+
+## NYXO 1.34 – Daily Intelligence / KI-Tagesplaner
+
+- Der bisherige Plan-Bereich wurde um einen manuell erstellbaren KI-Tagesplan ergänzt.
+- Gemini ordnet ausschließlich bereits vorhandene, offene Aufgaben anhand ihrer Fälligkeit, geschätzten Dauer, Kategorie, Aufwand, Energie, Ort und Abhängigkeiten.
+- Bei erteiltem Kalender-Lesezugriff werden die heutigen festen Termine lokal aus dem Android-Kalender gelesen und pseudonymisiert als Kontext an Gemini übergeben. Die echten Termine werden zusätzlich im Plan angezeigt.
+- Der Plan enthält eine Tageszusammenfassung, einen Fokus, eine begründete Reihenfolge und grobe Reihenfolge-Blöcke rund um Kalendertermine. Es werden keine freien Kalenderzeiten oder exakten Aufgaben-Uhrzeiten erfunden.
+- Aufgaben-IDs werden gegen die tatsächlich offenen Aufgaben geprüft; unbekannte oder doppelte IDs aus der KI-Antwort werden verworfen. Nicht eingeplante Aufgaben bleiben sichtbar und werden nicht gelöscht.
+- Der Tagesplan wird lokal für das jeweilige Datum gespeichert. Aufgaben können direkt im Plan erledigt werden.
+- Der Gemini-API-Key wird aus dem bestehenden verschlüsselten Speicher gelesen; die vorhandene lokale Pseudonymisierung wird vor dem Versand angewendet.
+- Keine Room-Datenbankmigration erforderlich.
+- Versionsnummer: 1.34; versionCode: 35.
+- Ein vollständiger Android-Gradle-Build und Gerätetest sind vor Installation noch auszuführen.

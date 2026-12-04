@@ -181,6 +181,12 @@ class MainActivity : ComponentActivity() {
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
             var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
+            var dailyPlan by remember {
+                mutableStateOf(de.neontasks.ai.DailyPlanService.DailyPlan.fromJson(prefs.getString("daily_plan_json", null))
+                    ?.takeIf { it.date == java.time.LocalDate.now().toString() })
+            }
+            var dailyPlanBusy by remember { mutableStateOf(false) }
+            var dailyPlanStatus by remember { mutableStateOf("") }
             var manualAttachmentName by remember { mutableStateOf("") }
             var manualAttachmentText by remember { mutableStateOf("") }
             var manualChatBusy by remember { mutableStateOf(false) }
@@ -289,7 +295,45 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 )
-                                1 -> PlanScreen(tasks = tasks)
+                                1 -> PlanScreen(
+                                    tasks = tasks,
+                                    plan = dailyPlan,
+                                    isGenerating = dailyPlanBusy,
+                                    status = dailyPlanStatus,
+                                    hasApiKey = geminiKey.isNotBlank(),
+                                    calendarPermissionGranted = calendarReadPermission,
+                                    onGenerate = {
+                                        if (!dailyPlanBusy) {
+                                            dailyPlanBusy = true
+                                            dailyPlanStatus = "NYXO analysiert deine offenen Aufgaben …"
+                                            scope.launch {
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        de.neontasks.ai.DailyPlanService.generate(this@MainActivity, tasks)
+                                                    }
+                                                    dailyPlan = result
+                                                    prefs.edit().putString("daily_plan_json", result.toJson()).apply()
+                                                    dailyPlanStatus = "Tagesplan für heute gespeichert."
+                                                } catch (error: Exception) {
+                                                    dailyPlanStatus = error.message ?: "Tagesplan konnte nicht erstellt werden."
+                                                    DebugLog.write(this@MainActivity, "DAILY_PLAN_ERROR", "${error.javaClass.simpleName}: ${error.message}")
+                                                } finally {
+                                                    dailyPlanBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onToggle = { task, checked ->
+                                        scope.launch {
+                                            try {
+                                                dao.setDone(task.id, checked)
+                                                TasksWidgetProvider.refresh(this@MainActivity)
+                                            } catch (error: Exception) {
+                                                DebugLog.write(this@MainActivity, "DAILY_PLAN_TASK_ERROR", "${task.id} | ${error.message}")
+                                            }
+                                        }
+                                    }
+                                )
                                 2 -> CalendarScreen(
                                     context = this@MainActivity,
                                     tasks = tasks,
@@ -657,79 +701,155 @@ private fun TasksScreen(
 }
 
 @Composable
-private fun PlanScreen(tasks: List<Task>) {
-    val openTasks = tasks.filter { !it.done }
+private fun PlanScreen(
+    tasks: List<Task>,
+    plan: de.neontasks.ai.DailyPlanService.DailyPlan?,
+    isGenerating: Boolean,
+    status: String,
+    hasApiKey: Boolean,
+    calendarPermissionGranted: Boolean,
+    onGenerate: () -> Unit,
+    onToggle: (Task, Boolean) -> Unit
+) {
+    val openTasks = tasks.filterNot { it.done }
+    val taskById = tasks.associateBy { it.id }
+    val plannedIds = plan?.items?.map { it.taskId }?.toSet().orEmpty()
+    val plannedTasks = plan?.items?.mapNotNull { item -> taskById[item.taskId]?.let { item to it } }.orEmpty()
+    val unplanned = openTasks.filter { it.id !in plannedIds }
     val knownMinutes = openTasks.mapNotNull { it.estimatedDurationMinutes }.sum()
     val unknownCount = openTasks.count { it.estimatedDurationMinutes == null }
-    val homeTasks = openTasks.filter { it.doableFromHome == true }
-    val quickTasks = openTasks.filter { (it.estimatedDurationMinutes ?: Int.MAX_VALUE) <= 30 }
-    val today = java.time.LocalDate.now().toString()
-    val inTwoDays = java.time.LocalDate.now().plusDays(2).toString()
-    val ordered = openTasks.sortedWith(compareBy<Task>(
-        { task -> when {
-            task.dueDate == null -> 2
-            task.dueDate <= today -> 0
-            task.dueDate <= inTwoDays -> 1
-            else -> 2
-        } },
-        { it.dueDate ?: "9999-12-31" },
-        { it.estimatedDurationMinutes ?: Int.MAX_VALUE },
-        { it.createdAt }
-    ))
-    Column(Modifier.fillMaxSize()) {
-        Text("DEIN PLAN", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-        Text("Klarheit statt Chaos.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Ein realistischer Vorschlag aus deinen offenen Aufgaben. NYXO erfindet keine freien Kalenderzeiten.", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(10.dp))
+    val todayLabel = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd. MMMM", java.util.Locale.GERMAN))
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text("DAILY INTELLIGENCE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("Dein Tag. Durchdacht.", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(todayLabel.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("KI-TAGESPLANER", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text(if (plan == null) "Mach aus offenen Aufgaben einen Plan." else "Dein Plan für heute", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(Modifier.size(42.dp).background(Color(0xFF1A3549), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Text("✦", color = Cyan, fontSize = 23.sp)
+                    }
+                }
+                Text("Gemini ordnet deine vorhandenen Aufgaben nach Fristen, Aufwand, Energie und Abhängigkeiten. Es werden keine freien Kalenderzeiten erfunden.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Button(onClick = onGenerate, enabled = !isGenerating && hasApiKey && openTasks.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B5265), contentColor = Color.White), shape = RoundedCornerShape(13.dp)) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(modifier = Modifier.size(17.dp), color = Cyan, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(9.dp))
+                    }
+                    Text(if (isGenerating) "Tagesplan wird erstellt …" else if (plan == null) "Tagesplan mit KI erstellen" else "Tagesplan aktualisieren", fontWeight = FontWeight.Bold)
+                }
+                if (!hasApiKey) Text("Hinterlege zuerst deinen Gemini-API-Key in den Einstellungen.", color = Color(0xFFFFC66D), fontSize = 11.sp)
+                if (!calendarPermissionGranted) Text("Kalenderzugriff fehlt. NYXO kann deshalb keine festen Termine berücksichtigen. Du kannst den Kalender-Tab öffnen und Lesezugriff erlauben.", color = Color(0xFFFFC66D), fontSize = 11.sp, lineHeight = 15.sp)
+                if (openTasks.isEmpty()) Text("Keine offenen Aufgaben vorhanden. Dein Tag ist aufgabenfrei.", color = Success, fontSize = 12.sp)
+                if (status.isNotBlank()) Text(status, color = if (status.contains("konnte nicht") || status.contains("fehlt")) Color(0xFFFFC66D) else Muted, fontSize = 11.sp)
+            }
+        }
+
+        Spacer(Modifier.height(11.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanMetric("OFFEN", openTasks.size.toString(), Modifier.weight(1f))
-            PlanMetric("GESCHÄTZT", if (unknownCount == openTasks.size && openTasks.isNotEmpty()) "n. a." else if (knownMinutes >= 60) "${knownMinutes / 60} h ${knownMinutes % 60} m" else "$knownMinutes min", Modifier.weight(1f))
-            PlanMetric("ZUHAUSE", homeTasks.size.toString(), Modifier.weight(1f))
+            PlanMetric("ZEIT BEKANNT", if (knownMinutes >= 60) "${knownMinutes / 60} h ${knownMinutes % 60} m" else "$knownMinutes min", Modifier.weight(1f))
+            PlanMetric("OHNE DAUER", unknownCount.toString(), Modifier.weight(1f))
         }
-        if (unknownCount > 0) {
-            Spacer(Modifier.height(8.dp))
-            Text("Bei $unknownCount ${if (unknownCount == 1) "Aufgabe fehlt" else "Aufgaben fehlen"} noch Zeitschätzungen. Diese werden nicht künstlich ergänzt.", color = Color(0xFFFFC66D), fontSize = 11.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("GUT FÜR ZWISCHENDURCH", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (quickTasks.isEmpty()) Text("Keine offenen Aufgaben mit höchstens 30 Minuten Schätzung.", color = Muted, fontSize = 12.sp)
-                else quickTasks.take(4).forEach { Text("• ${it.title} · ${it.estimatedDurationMinutes} min", color = Color.White, fontSize = 12.sp) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("VON ZUHAUSE MACHBAR", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (homeTasks.isEmpty()) Text("Keine Aufgaben sind als zuhause machbar markiert.", color = Muted, fontSize = 12.sp)
-                else homeTasks.take(4).forEach { Text("• ${it.title}", color = Color.White, fontSize = 12.sp) }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("EMPFOHLENE REIHENFOLGE", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Fristen zuerst, danach kurze Aufgaben. Unbekannte Angaben bleiben unbekannt.", color = Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(6.dp))
-        if (ordered.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Alles erledigt. Ungewöhnlich effizient.", color = Muted) }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(ordered, key = { it.id }) { task ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(task.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            val meta = buildList {
-                                add(task.category)
-                                task.estimatedDurationMinutes?.let { add("${it} min") }
-                                if (task.effort != "unbekannt") add("Aufwand ${task.effort}")
-                                task.dueDate?.let { add("Frist $it") }
-                                if (task.doableFromHome == true) add("Zuhause")
+
+        if (plan != null) {
+            if (plan.calendarEvents.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("FESTE KALENDERTERMINE", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        plan.calendarEvents.forEach { event ->
+                            val formatter = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("${formatter.format(java.util.Date(event.begin))}–${formatter.format(java.util.Date(event.end))}", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Column(Modifier.weight(1f)) {
+                                    Text(event.title, color = Color.White, fontSize = 12.sp)
+                                    if (event.location.isNotBlank()) Text(event.location, color = Muted, fontSize = 10.sp)
+                                }
                             }
-                            Text(meta.joinToString(" · "), color = Muted, fontSize = 11.sp)
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17283A)), shape = RoundedCornerShape(17.dp)) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("TAGESÜBERBLICK", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(plan.summary.ifBlank { "Dein Plan ist bereit." }, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+                    if (plan.focus.isNotBlank()) Text("Fokus: ${plan.focus}", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    if (plan.note.isNotBlank()) Text(plan.note, color = Color(0xFFFFC66D), fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("DEINE EMPFOHLENE REIHENFOLGE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Spacer(Modifier.height(7.dp))
+            plannedTasks.forEachIndexed { index, pair ->
+                val (item, task) = pair
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(29.dp).background(Color(0xFF1A3549), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Text("${index + 1}", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val blockLabel = when (item.block) {
+                                "VOR_KALENDER" -> "VOR EINEM KALENDERTERMIN"
+                                "NACH_KALENDER" -> "NACH EINEM KALENDERTERMIN"
+                                "ZWISCHEN_TERMINE" -> "ZWISCHEN TERMINE"
+                                "ZUERST" -> "ZUERST"
+                                "DANACH" -> "DANACH"
+                                "ZWISCHENDURCH" -> "ZWISCHENDURCH"
+                                "SPAETER" -> "SPÄTER"
+                                else -> "FLEXIBEL"
+                            }
+                            Text(blockLabel, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                            Text(task.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(item.reason, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                            val details = buildList {
+                                task.dueDate?.let { add("Fällig ${formatDueDate(it)}") }
+                                task.estimatedDurationMinutes?.let { add("$it min") }
+                                if (task.effort != "unbekannt") add("${task.effort} Aufwand")
+                            }
+                            if (details.isNotEmpty()) Text(details.joinToString(" · "), color = Muted.copy(alpha = 0.8f), fontSize = 10.sp)
+                        }
+                        Checkbox(checked = task.done, onCheckedChange = { onToggle(task, it) }, colors = CheckboxDefaults.colors(checkedColor = Success, uncheckedColor = Muted))
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+            }
+            if (unplanned.isNotEmpty()) {
+                Spacer(Modifier.height(5.dp))
+                Text("NICHT EINGEPLANT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Diese Aufgaben bleiben offen und werden nicht stillschweigend verworfen.", color = Muted, fontSize = 11.sp)
+                unplanned.forEach { task ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = task.done, onCheckedChange = { onToggle(task, it) }, colors = CheckboxDefaults.colors(checkedColor = Success, uncheckedColor = Muted))
+                        Text(task.title, color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.height(13.dp))
+            Text("VORSCHAU", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Sobald du den KI-Plan erstellst, erscheinen hier die priorisierten Aufgaben mit Begründung.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            openTasks.sortedWith(compareBy<Task>({ it.dueDate ?: "9999-12-31" }, { it.estimatedDurationMinutes ?: Int.MAX_VALUE }))
+                .take(5).forEachIndexed { index, task ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${index + 1}.", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(task.title, color = Color.White, fontSize = 12.sp)
+                            Text(task.dueDate?.let { "Fällig ${formatDueDate(it)}" } ?: "Keine Frist hinterlegt", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
         }
     }
 }
