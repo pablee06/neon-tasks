@@ -87,7 +87,7 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
         // Nachrichtenanalyse. Bei modellbezogenen 429-Limits wird das nächste Modell
         // versucht, statt den Chat sofort mit einem Fehler stehen zu lassen.
         val preferredModel = GeminiTaskAnalyzer.selectedModel(context)
-        val candidateModels = (listOf(preferredModel) + GeminiTaskAnalyzer.cachedModels(context)).distinct().take(5)
+        val candidateModels = (listOf(preferredModel) + GeminiTaskAnalyzer.cachedModels(context)).distinct()
         var successfulRaw: String? = null
         var lastHttpError: GeminiHttpException? = null
         var lastTimeout: java.net.SocketTimeoutException? = null
@@ -117,11 +117,14 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
                 val safeMessage = apiMessage.ifBlank { "Gemini HTTP $code" }.take(700)
                 val httpError = GeminiHttpException(code, safeMessage)
                 lastHttpError = httpError
-                // Tageskontingente lassen sich nicht durch Modellwechsel umgehen.
-                val dailyQuota = apiMessage.contains("per day", true) || apiMessage.contains("per_day", true) || apiMessage.contains("daily limit", true) || apiMessage.contains("requests_per_day", true)
-                val modelUnavailable = code == 404 || (code == 400 && (apiMessage.contains("model", true) || apiMessage.contains("not supported", true)))
-                if (code == 429 && !dailyQuota || modelUnavailable) {
-                    DebugLog.write(context, "GEMINI_CHAT_MODEL_FALLBACK", "TRACE_ID=$currentMessageId | Modell nicht verfügbar oder begrenzt; nächstes Modell")
+                // Gleiche Fallback-Regeln wie bei der automatischen Aufgabenanalyse:
+                // temporäre Modell-/Serverlimits werden direkt mit dem nächsten Free-Modell versucht.
+                // Ein erkanntes Tageskontingent ist dagegen kontoweit und wird nicht sinnlos rotiert.
+                val dailyQuota = apiMessage.contains("per day", true) || apiMessage.contains("per_day", true) || apiMessage.contains("daily limit", true) || apiMessage.contains("requests_per_day", true) || apiMessage.contains("quota exceeded for quota metric", true) && apiMessage.contains("day", true)
+                val modelUnavailable = code == 404 && (apiMessage.contains("model", true) || apiMessage.contains("not found", true))
+                val temporaryFailure = code == 400 || code == 408 || code == 429 || code in 500..599
+                if (modelUnavailable || (temporaryFailure && !(code == 429 && dailyQuota))) {
+                    DebugLog.write(context, "GEMINI_CHAT_MODEL_FALLBACK", "TRACE_ID=$currentMessageId | HTTP=$code | Modellversuch fehlgeschlagen; nächstes Free-Modell wird getestet")
                     continue
                 }
                 throw httpError
@@ -133,7 +136,10 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
                 connection.disconnect()
             }
         }
-        val raw = successfulRaw ?: throw (lastHttpError ?: lastTimeout ?: IllegalStateException("Kein verfügbares Gemini-Free-Modell hat geantwortet"))
+        if (successfulRaw == null) {
+            DebugLog.write(context, "GEMINI_CHAT_ALL_MODELS_FAILED", "TRACE_ID=$currentMessageId | Getestete Modelle=${candidateModels.size} | alle Versuche fehlgeschlagen")
+        }
+        val raw = successfulRaw ?: throw (lastHttpError ?: lastTimeout ?: IllegalStateException("Keines der verfügbaren Gemini-Free-Modelle hat geantwortet"))
         val parts = JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }.lastOrNull { it.isNotBlank() }
             ?: throw IllegalStateException("Gemini hat keine Antwort geliefert")
