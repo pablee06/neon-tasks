@@ -66,6 +66,8 @@ import de.neontasks.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import de.neontasks.update.NyxoUpdateManager
+import de.neontasks.update.NyxoReleaseInfo
 import java.util.zip.ZipInputStream
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -898,6 +900,26 @@ private fun SettingsScreen(
     var modelMenuExpanded by remember { mutableStateOf(false) }
     var modelLoading by remember { mutableStateOf(false) }
     var modelStatus by remember { mutableStateOf("Ausgewähltes Modell wird zuerst verwendet. Bei temporären Fehlern probiert NYXO automatisch die anderen Modelle.") }
+    var updateInfo by remember { mutableStateOf<NyxoReleaseInfo?>(null) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("Suche nach verfügbaren NYXO-Updates …") }
+    var downloadedUpdateVersion by remember { mutableStateOf(NyxoUpdateManager.savedDownloadVersion(context)) }
+
+    LaunchedEffect(Unit) {
+        updateChecking = true
+        try {
+            updateInfo = withContext(Dispatchers.IO) { NyxoUpdateManager.checkForUpdate() }
+            updateStatus = if (updateInfo != null) {
+                "Neue Version ${updateInfo!!.versionName} verfügbar."
+            } else {
+                "NYXO ist auf dem neuesten Stand."
+            }
+        } catch (e: Exception) {
+            updateStatus = "Update-Prüfung fehlgeschlagen: ${e.message ?: "Verbindung nicht möglich"}"
+        } finally {
+            updateChecking = false
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
@@ -1115,6 +1137,66 @@ private fun SettingsScreen(
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("NYXO UPDATES", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Installierte Version: ${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(updateStatus, color = if (updateInfo != null) Cyan else Muted, fontSize = 11.sp)
+                if (updateInfo != null) {
+                    Text("Version ${updateInfo!!.versionName} ist verfügbar.", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (updateInfo!!.releaseNotes.isNotBlank()) {
+                        Text(updateInfo!!.releaseNotes.take(500), color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                    Button(
+                        onClick = {
+                            try {
+                                val release = updateInfo!!
+                                val id = NyxoUpdateManager.downloadUpdate(context, release)
+                                downloadedUpdateVersion = release.versionName
+                                updateStatus = "Download von NYXO ${release.versionName} gestartet. Nach Abschluss kannst du die Installation hier öffnen."
+                                DebugLog.write(context, "APP_UPDATE", "Download gestartet: Version ${release.versionName}, Download-ID=$id")
+                            } catch (e: Exception) {
+                                updateStatus = "Download konnte nicht gestartet werden: ${e.message ?: "Unbekannter Fehler"}"
+                                DebugLog.write(context, "APP_UPDATE", "Downloadstart fehlgeschlagen: ${e.message}")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Update herunterladen") }
+                }
+                if (downloadedUpdateVersion != null) {
+                    OutlinedButton(
+                        onClick = {
+                            updateStatus = NyxoUpdateManager.installDownloadedUpdate(context)
+                                ?: "Android-Installationsdialog geöffnet. Bestätige dort das Update."
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Heruntergeladenes Update installieren (${downloadedUpdateVersion})") }
+                }
+                OutlinedButton(
+                    onClick = {
+                        settingsScope.launch {
+                            updateChecking = true
+                            updateStatus = "Suche nach Updates …"
+                            try {
+                                updateInfo = withContext(Dispatchers.IO) { NyxoUpdateManager.checkForUpdate() }
+                                updateStatus = if (updateInfo != null) {
+                                    "Neue Version ${updateInfo!!.versionName} verfügbar."
+                                } else {
+                                    "NYXO ist auf dem neuesten Stand."
+                                }
+                            } catch (e: Exception) {
+                                updateStatus = "Update-Prüfung fehlgeschlagen: ${e.message ?: "Verbindung nicht möglich"}"
+                            } finally {
+                                updateChecking = false
+                            }
+                        }
+                    },
+                    enabled = !updateChecking,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (updateChecking) "Prüfe …" else "Nach Updates suchen") }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("APP-INFORMATIONEN", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("NYXO Version ${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1145,7 +1227,7 @@ private fun SettingsScreen(
                         HelpGuideCard("06 · DEBUG-PROTOKOLL", "Im Bereich DEBUG-PROTOKOLL findest du erkannte Nachrichten und Verarbeitungsschritte. Tippe einen Eintrag an, um Details und Fehler zu sehen. Ausführliche Protokollierung kann zusätzliche Nachrichteninhalte und KI-Daten lokal speichern. Teile einen Export nur nach Prüfung der enthaltenen privaten Inhalte. Der API-Key wird nicht protokolliert.")
                         HelpGuideCard("07 · AUFGABEN UND ERINNERUNGEN", "Aufgaben kannst du direkt auf der Startseite hinzufügen, abhaken oder löschen. Das Widget zeigt deine Aufgaben auch auf dem Android-Startbildschirm. Intelligente Erinnerungen lassen sich in den Einstellungen ein- und ausschalten.")
                         HelpGuideCard("08 · MANUELLER KI-CHAT", "Öffne die KI-Zentrale. Füge eine Nachricht ein oder hänge eine PDF-, DOCX-, TXT-, MD-, CSV-, JSON-, XML- oder HTML-Datei an. Tippe auf Aufgaben erkennen. Gemini prüft den Inhalt über dieselbe Aufgabenlogik wie eingehende Benachrichtigungen. Unklare Vorschläge musst du weiterhin in der Benachrichtigungszentrale bestätigen. Der ausgewählte Inhalt wird zur Analyse an Google Gemini übertragen.")
-                        HelpGuideCard("09 · UPDATES INSTALLIEREN", "Lade die aktuelle APK ausschließlich über die offizielle NYXO-Webseite bzw. das GitHub-Release herunter. Öffne die heruntergeladene APK und bestätige das Update. Verwende dieselbe App-Signatur wie bei der installierten Version. Deinstalliere die alte App nicht vorher: Dabei können lokale Aufgaben und Einstellungen verloren gehen. Erstelle vor größeren Änderungen vorsichtshalber eine Sicherung, sofern verfügbar.")
+                        HelpGuideCard("09 · UPDATES INSTALLIEREN", "Öffne Einstellungen → NYXO Updates und tippe auf „Nach Updates suchen“. Wenn eine neue Version verfügbar ist, kannst du sie direkt herunterladen. Nach Abschluss des Downloads tippst du auf „Heruntergeladenes Update installieren“ und bestätigst den Android-Installationsdialog. Verwende dieselbe App-Signatur wie bei der installierten Version. Deinstalliere die alte App nicht vorher: Dabei können lokale Aufgaben und Einstellungen verloren gehen.")
                         Text("Hinweis: NYXO speichert Aufgaben und Einstellungen lokal auf dem Gerät. Eine automatische Synchronisierung zwischen Geräten ist nicht eingerichtet.", color = Color(0xFFFFC66D), fontSize = 12.sp)
                     }
                     OutlinedButton(onClick = { showHelpGuide = false }, modifier = Modifier.fillMaxWidth()) { Text("Zurück zu den Einstellungen") }

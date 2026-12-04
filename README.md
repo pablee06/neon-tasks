@@ -278,3 +278,13 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Keine Room-Datenbankmigration erforderlich.
 - Versionsnummer: 1.34; versionCode: 35.
 - Ein vollständiger Android-Gradle-Build und Gerätetest sind vor Installation noch auszuführen.
+
+
+## In-App-Updates (NYXO 1.35)
+
+- NYXO prüft in den Einstellungen über die GitHub-Releases-API, ob eine neuere stabile Version veröffentlicht wurde.
+- Die App zeigt Versionsnummer und Release-Hinweise an und lädt die APK über Androids DownloadManager herunter.
+- Nach abgeschlossenem Download kann der Android-Paketinstaller direkt aus NYXO geöffnet werden.
+- Android verlangt gegebenenfalls einmalig die Berechtigung, dass NYXO unbekannte Apps installieren darf.
+- Ein Update funktioniert nur mit derselben Signatur wie die installierte App. Die bestehende GitHub-Actions-Pipeline signiert die APK mit dem hinterlegten NYXO-Schlüssel.
+- Aufgaben und Einstellungen werden bei einer normalen Installation über die bestehende App aktualisiert, nicht durch vorherige Deinstallation.
