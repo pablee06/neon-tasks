@@ -24,13 +24,19 @@ class GeminiChatWorker(context: Context, params: WorkerParameters) : CoroutineWo
             if (retryable && runAttemptCount < MAX_ATTEMPTS - 1) {
                 val nextAttempt = runAttemptCount + 2
                 val waitSeconds = 60L * (1L shl runAttemptCount.coerceAtMost(3))
+                val reason = error.message ?: error.javaClass.simpleName
+                val userReason = when {
+                    error is GeminiChatService.GeminiHttpException && error.statusCode == 429 -> "Gemini meldet ein Rate-Limit (HTTP 429)."
+                    error is java.net.SocketTimeoutException -> "Gemini antwortet zu langsam (Zeitüberschreitung)."
+                    else -> "Gemini ist vorübergehend nicht erreichbar."
+                }
                 GeminiChatService.updateStatus(applicationContext, messageId,
-                    "Vorübergehender Gemini-Fehler (${error.message ?: error.javaClass.simpleName}). Neuer Versuch $nextAttempt von $MAX_ATTEMPTS in ca. $waitSeconds Sekunden.")
+                    "$userReason $reason Neuer Versuch $nextAttempt von $MAX_ATTEMPTS in ca. $waitSeconds Sekunden.")
                 DebugLog.write(applicationContext, "GEMINI_RETRY_SCHEDULED", "TRACE_ID=$messageId | nächster Versuch in ${waitSeconds}s | Versuch=$nextAttempt")
                 Result.retry()
             } else {
                 val reason = error.message ?: error.javaClass.simpleName
-                val finalText = if (retryable) "Endgültig fehlgeschlagen: Nach $MAX_ATTEMPTS Versuchen konnte Gemini nicht erreicht werden. $reason"
+                val finalText = if (retryable) "Keine Gemini-Antwort erhalten: Nach $MAX_ATTEMPTS Versuchen ist der Zugriff weiterhin fehlgeschlagen. Ursache: $reason. Prüfe das Kontingent (AI Studio), das ausgewählte Modell und die Internetverbindung."
                     else "Anfrage fehlgeschlagen: $reason"
                 val db = AppDatabase.get(applicationContext)
                 db.chatMessageDao().insert(ChatMessage("status-$messageId", "status", finalText, "", System.currentTimeMillis()))

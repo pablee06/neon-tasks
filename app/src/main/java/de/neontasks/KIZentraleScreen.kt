@@ -63,6 +63,10 @@ fun KIZentraleScreen(
     val aiReady = hasApiKey
     var expanded by remember { mutableStateOf(setOf<String>()) }
     var manualInput by remember { mutableStateOf("") }
+    val chatScrollState = rememberScrollState()
+    LaunchedEffect(chatMessages.size, chatMessages.lastOrNull()?.createdAt) {
+        if (chatMessages.isNotEmpty()) chatScrollState.animateScrollTo(chatScrollState.maxValue)
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -129,10 +133,18 @@ fun KIZentraleScreen(
                     Text("LIVE", color = AiGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 if (chatMessages.isEmpty()) {
-                    Text("Schreib Gemini wie einem persönlichen Assistenten. Zum Beispiel: ‚Trag meinen Arzttermin morgen um 10 Uhr in den Kalender ein.‘ Gemini fragt nach, wenn Angaben fehlen.", color = AiMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+                        Text("Schreib Gemini wie einem persönlichen Assistenten. Zum Beispiel: ‚Trag meinen Arzttermin morgen um 10 Uhr in den Kalender ein.‘ Gemini fragt nach, wenn Angaben fehlen.", color = AiMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        chatMessages.takeLast(30).forEach { message ->
+                    // Eigenes, begrenztes Chatfenster: Die restliche KI-Zentrale bleibt
+                    // normal scrollbar, während der Verlauf unabhängig darin scrollt.
+                    Column(
+                        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF0B1421)).verticalScroll(chatScrollState).padding(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        chatMessages.takeLast(80).forEach { message ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = when (message.role) { "user" -> Arrangement.End; "status" -> Arrangement.Center; else -> Arrangement.Start }) {
                                 Column(
                                     Modifier.widthIn(max = 290.dp).clip(RoundedCornerShape(14.dp))
@@ -141,13 +153,14 @@ fun KIZentraleScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(when (message.role) { "user" -> "DU"; "status" -> "NYXO · STATUS"; else -> "GEMINI" }, color = when (message.role) { "user" -> AiCyan; "status" -> AiMuted; else -> AiPurple }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(message.content.take(1400) + if (message.content.length > 1400) " … (gekürzt)" else "", color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text(message.content.take(3000) + if (message.content.length > 3000) " … (gekürzt)" else "", color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
                                     if (message.attachmentName.isNotBlank()) Text("📎 ${message.attachmentName}", color = AiMuted, fontSize = 10.sp)
                                     Text(SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(message.createdAt)), color = AiMuted, fontSize = 9.sp)
                                 }
                             }
                         }
                     }
+                    Text("Letzte 80 Nachrichten · im Chatfenster scrollen", color = AiMuted, fontSize = 9.sp)
                 }
                 OutlinedTextField(
                     value = manualInput,

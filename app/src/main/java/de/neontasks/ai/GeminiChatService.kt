@@ -83,19 +83,57 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", history)
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("maxOutputTokens", 2048))
-        val model = GeminiTaskAnalyzer.selectedModel(context)
-        val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 15000; readTimeout = 45000; doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("x-goog-api-key", key)
+        // Der Chat nutzt dieselbe geprüfte Free-Tier-Modellliste wie die automatische
+        // Nachrichtenanalyse. Bei modellbezogenen 429-Limits wird das nächste Modell
+        // versucht, statt den Chat sofort mit einem Fehler stehen zu lassen.
+        val preferredModel = GeminiTaskAnalyzer.selectedModel(context)
+        val candidateModels = (listOf(preferredModel) + GeminiTaskAnalyzer.cachedModels(context)).distinct().take(5)
+        var successfulRaw: String? = null
+        var lastHttpError: GeminiHttpException? = null
+        var lastTimeout: java.net.SocketTimeoutException? = null
+        for (model in candidateModels) {
+            DebugLog.write(context, "GEMINI_CHAT_MODEL_ATTEMPT", "TRACE_ID=$currentMessageId | Modellversuch")
+            val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 90000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("x-goog-api-key", key)
+            }
+            try {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val responseBody = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code in 200..299) {
+                    successfulRaw = responseBody
+                    DebugLog.write(context, "GEMINI_CHAT_MODEL_SUCCESS", "TRACE_ID=$currentMessageId | Modellantwort erhalten")
+                    break
+                }
+                val apiMessage = try {
+                    JSONObject(responseBody).optJSONObject("error")?.optString("message").orEmpty()
+                } catch (_: Exception) { "" }
+                val safeMessage = apiMessage.ifBlank { "Gemini HTTP $code" }.take(700)
+                val httpError = GeminiHttpException(code, safeMessage)
+                lastHttpError = httpError
+                // Tageskontingente lassen sich nicht durch Modellwechsel umgehen.
+                val dailyQuota = apiMessage.contains("per day", true) || apiMessage.contains("per_day", true) || apiMessage.contains("daily limit", true) || apiMessage.contains("requests_per_day", true)
+                val modelUnavailable = code == 404 || (code == 400 && (apiMessage.contains("model", true) || apiMessage.contains("not supported", true)))
+                if (code == 429 && !dailyQuota || modelUnavailable) {
+                    DebugLog.write(context, "GEMINI_CHAT_MODEL_FALLBACK", "TRACE_ID=$currentMessageId | Modell nicht verfügbar oder begrenzt; nächstes Modell")
+                    continue
+                }
+                throw httpError
+            } catch (timeout: java.net.SocketTimeoutException) {
+                lastTimeout = timeout
+                DebugLog.write(context, "GEMINI_CHAT_MODEL_TIMEOUT", "TRACE_ID=$currentMessageId | Modellantwort überschritt das Zeitlimit; nächstes Modell")
+                continue
+            } finally {
+                connection.disconnect()
+            }
         }
-        val raw: String
-        try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            raw = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw GeminiHttpException(code, "Gemini HTTP $code")
-        } finally { connection.disconnect() }
+        val raw = successfulRaw ?: throw (lastHttpError ?: lastTimeout ?: IllegalStateException("Kein verfügbares Gemini-Free-Modell hat geantwortet"))
         val parts = JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }.lastOrNull { it.isNotBlank() }
             ?: throw IllegalStateException("Gemini hat keine Antwort geliefert")
