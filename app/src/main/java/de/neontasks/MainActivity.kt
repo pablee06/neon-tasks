@@ -185,6 +185,8 @@ class MainActivity : ComponentActivity() {
             // Clear the legacy preference so no stale setting remains enabled.
             LaunchedEffect(Unit) { prefs.edit().remove("whatsapp_outgoing_accessibility_enabled").apply() }
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
+            var instagramEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_Instagram", false)) }
+            var ebayEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_eBay", false)) }
             var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
             var privacyPseudonymsEnabled by remember { mutableStateOf(prefs.getBoolean("privacy_pseudonyms_enabled", true)) }
             var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
@@ -359,6 +361,20 @@ class MainActivity : ComponentActivity() {
                                     gmailEnabled = gmailEnabled,
                                     whatsappEnabled = whatsappEnabled,
                                     smsEnabled = smsEnabled,
+                                    instagramEnabled = instagramEnabled,
+                                    ebayEnabled = ebayEnabled,
+                                    onToggleSource = { source, enabled ->
+                                        when (source) {
+                                            "WhatsApp" -> whatsappEnabled = enabled
+                                            "Gmail" -> gmailEnabled = enabled
+                                            "SMS" -> smsEnabled = enabled
+                                            "Instagram" -> instagramEnabled = enabled
+                                            "eBay" -> ebayEnabled = enabled
+                                        }
+                                        val key = when (source) { "eBay" -> "enabled_eBay"; else -> "enabled_$source" }
+                                        prefs.edit().putBoolean(key, enabled).apply()
+                                        DebugLog.write(this@MainActivity, "SETTINGS", "$source aktiviert=$enabled")
+                                    },
                                     pseudonymizationEnabled = privacyPseudonymsEnabled,
                                     onTogglePseudonymization = { enabled ->
                                         privacyPseudonymsEnabled = enabled
@@ -481,6 +497,10 @@ class MainActivity : ComponentActivity() {
                                     onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
                                     smsEnabled = smsEnabled,
                                     onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
+                                    instagramEnabled = instagramEnabled,
+                                    onInstagramChange = { instagramEnabled = it; prefs.edit().putBoolean("enabled_Instagram", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Instagram aktiviert=$it") },
+                                    ebayEnabled = ebayEnabled,
+                                    onEbayChange = { ebayEnabled = it; prefs.edit().putBoolean("enabled_eBay", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "eBay aktiviert=$it") },
                                     verboseLogs = verboseLogs,
                                     onVerboseLogsChange = { enabled -> verboseLogs = enabled; prefs.edit().putBoolean("debug_verbose_payloads", enabled).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Ausführliche Payload-Protokollierung=$enabled") },
                                     logs = logs,
@@ -899,6 +919,10 @@ private fun SettingsScreen(
     onWhatsappChange: (Boolean) -> Unit,
     smsEnabled: Boolean,
     onSmsChange: (Boolean) -> Unit,
+    instagramEnabled: Boolean,
+    onInstagramChange: (Boolean) -> Unit,
+    ebayEnabled: Boolean,
+    onEbayChange: (Boolean) -> Unit,
     verboseLogs: Boolean,
     onVerboseLogsChange: (Boolean) -> Unit,
     logs: List<MessageLogEntry>,
@@ -1030,6 +1054,10 @@ private fun SettingsScreen(
                 Text("NACHRICHTENQUELLEN", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Gmail", gmailEnabled, onGmailChange)
                 SettingSwitch("WhatsApp", whatsappEnabled, onWhatsappChange)
+                SettingSwitch("SMS", smsEnabled, onSmsChange)
+                SettingSwitch("Instagram", instagramEnabled, onInstagramChange)
+                SettingSwitch("eBay", ebayEnabled, onEbayChange)
+                Text("Instagram und eBay werden über sichtbare Android-Benachrichtigungen erkannt. NYXO erhält dadurch keinen direkten Zugriff auf vollständige App-Chats.", color = Muted, fontSize = 10.sp)
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Android-Benachrichtigungszugriff öffnen")
                 }

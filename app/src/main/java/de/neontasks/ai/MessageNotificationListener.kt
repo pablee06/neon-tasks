@@ -45,10 +45,14 @@ class MessageNotificationListener : NotificationListenerService() {
             "com.whatsapp", "com.whatsapp.w4b" -> "WhatsApp"
             "com.google.android.apps.messaging", "com.samsung.android.messaging",
             "com.android.mms", "com.samsung.android.app.messaging" -> "SMS"
+            "com.instagram.android" -> "Instagram"
+            "com.ebay.mobile", "com.ebay.mobile.de" -> "eBay"
             else -> return
         }
         val prefs = getSharedPreferences("neon_ai_settings", MODE_PRIVATE)
-        if (!prefs.getBoolean("enabled_$source", true)) {
+        val preferenceKey = if (source == "eBay") "enabled_eBay" else "enabled_$source"
+        val defaultEnabled = source !in setOf("Instagram", "eBay")
+        if (!prefs.getBoolean(preferenceKey, defaultEnabled)) {
             DebugLog.write(this, "NOTIFICATION_SKIP", "$source ist in den Einstellungen deaktiviert")
             return
         }

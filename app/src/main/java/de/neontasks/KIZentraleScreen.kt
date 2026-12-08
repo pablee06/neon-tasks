@@ -43,6 +43,9 @@ fun KIZentraleScreen(
     gmailEnabled: Boolean,
     whatsappEnabled: Boolean,
     smsEnabled: Boolean,
+    instagramEnabled: Boolean,
+    ebayEnabled: Boolean,
+    onToggleSource: (String, Boolean) -> Unit,
     pseudonymizationEnabled: Boolean,
     onTogglePseudonymization: (Boolean) -> Unit,
     onRefresh: () -> Unit,
@@ -223,11 +226,15 @@ fun KIZentraleScreen(
             Text("NACHRICHTENQUELLEN", color = AiMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             Card(colors = CardDefaults.cardColors(containerColor = AiPanel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
-                    SourceRow("WhatsApp", "Eingehende Benachrichtigungen", whatsappEnabled)
+                    SourceRow("WhatsApp", "Eingehende Benachrichtigungen", whatsappEnabled) { onToggleSource("WhatsApp", it) }
                     HorizontalDivider(color = AiLine.copy(alpha = 0.6f))
-                    SourceRow("Gmail", "E-Mail-Benachrichtigungen", gmailEnabled)
+                    SourceRow("Gmail", "E-Mail-Benachrichtigungen", gmailEnabled) { onToggleSource("Gmail", it) }
                     HorizontalDivider(color = AiLine.copy(alpha = 0.6f))
-                    SourceRow("SMS", "SMS-Benachrichtigungen", smsEnabled)
+                    SourceRow("SMS", "SMS-Benachrichtigungen", smsEnabled) { onToggleSource("SMS", it) }
+                    HorizontalDivider(color = AiLine.copy(alpha = 0.6f))
+                    SourceRow("Instagram", "Direktnachrichten-Benachrichtigungen", instagramEnabled) { onToggleSource("Instagram", it) }
+                    HorizontalDivider(color = AiLine.copy(alpha = 0.6f))
+                    SourceRow("eBay", "Käufe, Verkäufe und Nachrichten-Benachrichtigungen", ebayEnabled) { onToggleSource("eBay", it) }
                 }
             }
         }
@@ -312,14 +319,14 @@ private fun MetricTile(label: String, value: String, accent: Color, modifier: Mo
 }
 
 @Composable
-private fun SourceRow(name: String, description: String, enabled: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SourceRow(name: String, description: String, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(if (enabled) AiGreen else AiMuted.copy(alpha = 0.55f), CircleShape))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(description, color = AiMuted, fontSize = 10.sp)
         }
-        Text(if (enabled) "AKTIV" else "PAUSIERT", color = if (enabled) AiGreen else AiMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Switch(checked = enabled, onCheckedChange = onToggle)
     }
 }
