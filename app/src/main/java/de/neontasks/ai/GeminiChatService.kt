@@ -51,7 +51,14 @@ object GeminiChatService {
         val userText = userMessage.content
         val attachmentName = userMessage.attachmentName
         val transcript = dao.recent(40).filter { it.role == "user" || it.role == "assistant" }.reversed()
-        val privacy = LocalPseudonymizer(context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE).getBoolean("privacy_pseudonyms_enabled", true))
+        val privacyPrefs = context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE)
+        val privacy = LocalPseudonymizer(
+            enabled = privacyPrefs.getBoolean("privacy_pseudonyms_enabled", true),
+            knownPrivateValues = listOf(
+                privacyPrefs.getString("own_name", "").orEmpty() to "PERSON",
+                privacyPrefs.getString("own_email", "").orEmpty() to "EMAIL"
+            )
+        )
         val history = JSONArray()
         transcript.forEach { msg ->
             history.put(JSONObject().put("role", if (msg.role == "assistant") "model" else "user")
@@ -118,6 +125,7 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
         // Der Chat nutzt dieselbe geprüfte Free-Tier-Modellliste wie die automatische
         // Nachrichtenanalyse. Bei modellbezogenen 429-Limits wird das nächste Modell
         // versucht, statt den Chat sofort mit einem Fehler stehen zu lassen.
+        DebugLog.writePayload(context, currentMessageId, "REQUEST", body.toString())
         val preferredModel = GeminiTaskAnalyzer.selectedModel(context)
         val candidateModels = (listOf(preferredModel) + GeminiTaskAnalyzer.cachedModels(context)).distinct()
         var successfulRaw: String? = null
@@ -138,6 +146,8 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
                 val code = connection.responseCode
                 val responseBody = (if (code in 200..299) connection.inputStream else connection.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                DebugLog.write(context, "GEMINI_CHAT_HTTP", "TRACE_ID=$currentMessageId | HTTP=$code | Modell=$model")
+                DebugLog.writePayload(context, currentMessageId, if (code in 200..299) "RESPONSE" else "ERROR_RESPONSE", responseBody)
                 if (code in 200..299) {
                     successfulRaw = responseBody
                     DebugLog.write(context, "GEMINI_CHAT_MODEL_SUCCESS", "TRACE_ID=$currentMessageId | Modellantwort erhalten")
@@ -175,6 +185,7 @@ Aktuelle offene Aufgaben (nur als Kontext, nicht automatisch verändern): $taskC
         val parts = JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text") }.lastOrNull { it.isNotBlank() }
             ?: throw IllegalStateException("Gemini hat keine Antwort geliefert")
+        DebugLog.writePayload(context, currentMessageId, "PARSED_RESPONSE", text)
         val parsed = JSONObject(text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
         privacy.restoreJson(parsed)
         val reply = parsed.optString("reply").ifBlank { "Ich habe deine Nachricht verarbeitet." }

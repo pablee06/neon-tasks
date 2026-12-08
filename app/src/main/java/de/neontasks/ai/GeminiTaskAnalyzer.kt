@@ -432,13 +432,14 @@ $safeMessage
             val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             val requestBody = body.toString()
             DebugLog.write(context, "GEMINI_REQUEST", "TRACE_ID=$traceId | POST $endpoint | Modell=$model | Bytes=${requestBody.length}")
-            if (DebugLog.verboseEnabled(context)) DebugLog.write(context, "GEMINI_REQUEST_BODY", "TRACE_ID=$traceId | $requestBody")
+            DebugLog.writePayload(context, traceId, "REQUEST", requestBody)
             conn = (endpoint.openConnection() as HttpURLConnection).apply { requestMethod = "POST"; connectTimeout = 15000; readTimeout = 25000; doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8"); setRequestProperty("x-goog-api-key", key) }
             conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             DebugLog.write(context, "GEMINI_HTTP", "TRACE_ID=$traceId | HTTP=$code")
-            DebugLog.write(context, "GEMINI_RESPONSE_BODY", "TRACE_ID=$traceId | ${privacy.anonymize(raw).take(10000)}")
+            DebugLog.write(context, "GEMINI_RESPONSE_BODY", "TRACE_ID=$traceId | Antwort empfangen (${raw.length} Zeichen)")
+            DebugLog.writePayload(context, traceId, "RESPONSE", raw)
             if (code !in 200..299) {
                 val retryHeader = conn.getHeaderField("Retry-After")
                 val retryAfter = retryHeader?.toLongOrNull() ?: try {
@@ -459,7 +460,7 @@ $safeMessage
                 .lastOrNull { it.has("text") && !it.optBoolean("thought", false) }
                 ?: throw IllegalStateException("Gemini-Antwort enthält keinen finalen Text")
             val text = textPart.getString("text").trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-            if (DebugLog.verboseEnabled(context)) DebugLog.write(context, "GEMINI_PARSED_TEXT", "TRACE_ID=$traceId | ${privacy.anonymize(text)}")
+            DebugLog.writePayload(context, traceId, "PARSED_RESPONSE", text)
             RequestResult.Success(privacy.restoreJson(JSONObject(text)))
         } catch (e: java.net.SocketTimeoutException) {
             DebugLog.write(context, "GEMINI_EXCEPTION", "TRACE_ID=$traceId | TIMEOUT | ${e.message}")

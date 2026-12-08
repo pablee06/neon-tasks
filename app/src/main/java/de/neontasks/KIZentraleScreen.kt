@@ -44,6 +44,7 @@ fun KIZentraleScreen(
     whatsappEnabled: Boolean,
     smsEnabled: Boolean,
     pseudonymizationEnabled: Boolean,
+    onTogglePseudonymization: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onOpenSystem: () -> Unit,
     attachmentName: String,
@@ -242,7 +243,7 @@ fun KIZentraleScreen(
                     Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(if (pseudonymizationEnabled) "Lokale Pseudonymisierung ist aktiviert" else "Pseudonymisierung ist deaktiviert", color = if (pseudonymizationEnabled) AiGreen else AiAmber, fontSize = 11.sp)
                 }
-                Text(if (pseudonymizationEnabled) "AKTIV" else "AUS", color = if (pseudonymizationEnabled) AiGreen else AiAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Switch(checked = pseudonymizationEnabled, onCheckedChange = onTogglePseudonymization)
             }
         }
 
@@ -286,7 +287,7 @@ fun KIZentraleScreen(
                             HorizontalDivider(color = AiLine)
                             Text("VERARBEITUNGSDETAILS", color = AiPurple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             if (entry.details.isEmpty()) Text("Keine technischen Details gespeichert.", color = AiMuted, fontSize = 10.sp)
-                            entry.details.takeLast(30).forEach { detail ->
+                            entry.details.takeLast(100).forEach { detail ->
                                 Text(detail, color = if (detail.contains("ERROR") || detail.contains("HTTP=4") || detail.contains("HTTP=5")) AiRed else Color(0xFFB9C9D9), fontSize = 10.sp, lineHeight = 14.sp)
                             }
                             Text("TRACE ${entry.traceId}", color = AiMuted, fontSize = 10.sp)

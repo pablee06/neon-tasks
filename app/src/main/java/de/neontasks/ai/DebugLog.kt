@@ -25,10 +25,6 @@ object DebugLog {
     private const val MAX_ENTRIES = 120
     private val tracePattern = Regex("TRACE_ID=([a-fA-F0-9]+)")
 
-    fun verboseEnabled(context: Context): Boolean =
-        context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE)
-            .getBoolean("debug_verbose_payloads", false)
-
     fun startMessage(context: Context, traceId: String, source: String, sender: String, message: String) {
         // Debug logs are exportable and therefore must not become a second copy of
         // the user's private inbox. Keep useful context, but pseudonymize the sender
@@ -58,6 +54,27 @@ object DebugLog {
             }
         }
         write(context, "MESSAGE_RECEIVED", "TRACE_ID=$traceId | $source | Absender=${safeSender.ifBlank { "unbekannt" }}")
+    }
+
+    /** Stores the exact Gemini payload sent/received. API keys are never included in payload objects. */
+    fun writePayload(context: Context, traceId: String, direction: String, payload: String) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.GERMANY).format(Date())
+        val safeDirection = direction.uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9_ -]"), "").take(40)
+        // Bound storage so a large attachment cannot exhaust SharedPreferences.
+        val boundedPayload = payload.take(30000)
+        val line = "$timestamp [GEMINI_${safeDirection}_PAYLOAD]\n$boundedPayload${if (payload.length > boundedPayload.length) "\n… Payload gekürzt (${payload.length} Zeichen insgesamt)" else ""}"
+        synchronized(this) {
+            val prefs = prefs(context)
+            val array = readArray(prefs.getString(LOG_KEY, "[]"))
+            val entry = findEntry(array, traceId)
+            if (entry != null) {
+                val details = entry.optJSONArray("details") ?: JSONArray().also { entry.put("details", it) }
+                details.put(line)
+                trim(array)
+                prefs.edit().putString(LOG_KEY, array.toString()).apply()
+            }
+        }
+        // Deliberately do not send payload contents to Android Logcat.
     }
 
     fun write(context: Context, tag: String, message: String) {
