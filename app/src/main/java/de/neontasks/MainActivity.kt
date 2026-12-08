@@ -180,6 +180,7 @@ class MainActivity : ComponentActivity() {
             var smsEnabled by remember { mutableStateOf(prefs.getBoolean("enabled_SMS", true)) }
             var remindersEnabled by remember { mutableStateOf(prefs.getBoolean("smart_reminders_enabled", true)) }
             var privacyPseudonymsEnabled by remember { mutableStateOf(prefs.getBoolean("privacy_pseudonyms_enabled", true)) }
+            var verboseLogs by remember { mutableStateOf(prefs.getBoolean("debug_verbose_payloads", false)) }
             var logs by remember { mutableStateOf(DebugLog.readMessages(this@MainActivity)) }
             val scope = rememberCoroutineScope()
             var dailyPlan by remember {
@@ -473,6 +474,8 @@ class MainActivity : ComponentActivity() {
                                     onWhatsappChange = { whatsappEnabled = it; prefs.edit().putBoolean("enabled_WhatsApp", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "WhatsApp aktiviert=$it") },
                                     smsEnabled = smsEnabled,
                                     onSmsChange = { smsEnabled = it; prefs.edit().putBoolean("enabled_SMS", it).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "SMS aktiviert=$it") },
+                                    verboseLogs = verboseLogs,
+                                    onVerboseLogsChange = { enabled -> verboseLogs = enabled; prefs.edit().putBoolean("debug_verbose_payloads", enabled).apply(); DebugLog.write(this@MainActivity, "SETTINGS", "Ausführliche Payload-Protokollierung=$enabled") },
                                     logs = logs,
                                     onRefreshLogs = { logs = DebugLog.readMessages(this@MainActivity) },
                                     onClearLogs = { DebugLog.clear(this@MainActivity); logs = DebugLog.readMessages(this@MainActivity) }
@@ -889,6 +892,8 @@ private fun SettingsScreen(
     onWhatsappChange: (Boolean) -> Unit,
     smsEnabled: Boolean,
     onSmsChange: (Boolean) -> Unit,
+    verboseLogs: Boolean,
+    onVerboseLogsChange: (Boolean) -> Unit,
     logs: List<MessageLogEntry>,
     onRefreshLogs: () -> Unit,
     onClearLogs: () -> Unit
@@ -1023,14 +1028,18 @@ private fun SettingsScreen(
                 Text("DATENSCHUTZ VOR DEM KI-VERSAND", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 SettingSwitch("Private Daten vor Gemini pseudonymisieren", privacyPseudonymsEnabled, onPrivacyPseudonymsChange)
                 Text("Standardmäßig aktiv: NYXO ersetzt erkannte Namen, Absender, E-Mail-Adressen, Telefonnummern, IBANs, Adressen und lange Nummern lokal durch Platzhalter. Gemini erhält dadurch möglichst wenige direkt identifizierende Daten. Die Zuordnung bleibt nur während der Anfrage im Arbeitsspeicher. Antworten werden lokal zurückübersetzt. Die Erkennung ist nicht vollständig und kann nicht jede sensible Angabe finden. Aktiviert lassen, wenn du private Daten möglichst wenig weitergeben willst.", color = Color(0xFFFFC66D), fontSize = 11.sp)
+                HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+                Text("DETAILLIERTE KI-PROTOKOLLIERUNG", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                SettingSwitch("Vollständige Gemini-Anfragen und Antworten speichern", verboseLogs, onVerboseLogsChange)
+                Text(if (verboseLogs) "Aktiv: NYXO speichert den tatsächlich gesendeten Request sowie die rohe Serverantwort und geparste Antwort lokal im Debugprotokoll. Bei aktivierter Pseudonymisierung enthält der Request pseudonymisierte Daten; Antworten können trotzdem private Inhalte enthalten. Logs und Exporte vertraulich behandeln." else "Deaktiviert: NYXO speichert nur technische Zusammenfassungen, Status und Fehlerkategorien. Nachrichten-Payloads und Antworttexte werden nicht vollständig im Debugprotokoll abgelegt.", color = Color(0xFFFFC66D), fontSize = 11.sp)
             }
         }
 
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DEBUG-PROTOKOLL", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. In den Details werden der tatsächlich gesendete Gemini-Request sowie die rohe Serverantwort und die geparste Antwort gespeichert. Die Payloads werden nicht in Android Logcat geschrieben. Der API-Key wird niemals protokolliert.", color = Muted, fontSize = 11.sp)
-                Text("NYXO speichert die vollständigen Gemini-Payloads lokal auf diesem Gerät. Bei aktiviertem Datenschutz enthalten die gesendeten Daten erkannte Pseudonyme; bei deaktiviertem Datenschutz können Originaldaten enthalten sein. Antworten werden so gespeichert, wie Gemini sie zurückliefert. Logs können daher private Inhalte enthalten. Exportiere oder teile sie nur mit Bedacht. Der API-Key wird niemals protokolliert.", color = Color(0xFFFFC66D), fontSize = 11.sp)
+                Text("Jede Nachricht erscheint als kompakte Zeile mit Quelle, Uhrzeit und Ergebnis. In den Details werden technische Schritte und Fehler angezeigt. Vollständige Requests und Antworten werden nur gespeichert, wenn du die ausführliche Protokollierung oben aktiviert hast. Payloads werden nicht in Android Logcat geschrieben. Der API-Key wird niemals protokolliert.", color = Muted, fontSize = 11.sp)
+                Text(if (verboseLogs) "Ausführliche Logs können private Inhalte enthalten. Bei aktivierter Pseudonymisierung werden erkannte private Angaben vor dem Versand ersetzt; die Gemini-Antwort kann dennoch persönliche Inhalte enthalten. Exportiere oder teile Logs nur mit Bedacht." else "Die ausführliche Protokollierung ist ausgeschaltet. Es werden keine vollständigen Nachrichten-Payloads oder Gemini-Antworttexte gespeichert.", color = Color(0xFFFFC66D), fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onRefreshLogs, modifier = Modifier.weight(1f)) { Text("Aktualisieren") }
                     OutlinedButton(onClick = { onRefreshLogs(); val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "NEON TASKS Debug-Export").putExtra(Intent.EXTRA_TEXT, DebugLog.export(context)); context.startActivity(Intent.createChooser(share, "Debugprotokoll teilen")) }, modifier = Modifier.weight(1f)) { Text("Export") }

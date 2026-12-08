@@ -14,8 +14,8 @@ android {
         applicationId = "de.neontasks"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.40"
+        versionCode = 43
+        versionName = "1.42"
     }
 
     signingConfigs {

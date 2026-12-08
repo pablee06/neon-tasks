@@ -25,6 +25,11 @@ object DebugLog {
     private const val MAX_ENTRIES = 120
     private val tracePattern = Regex("TRACE_ID=([a-fA-F0-9]+)")
 
+    /** Full request/response bodies are stored only when the user explicitly enables verbose logs. */
+    fun verboseEnabled(context: Context): Boolean =
+        context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE)
+            .getBoolean("debug_verbose_payloads", false)
+
     fun startMessage(context: Context, traceId: String, source: String, sender: String, message: String) {
         // Debug logs are exportable and therefore must not become a second copy of
         // the user's private inbox. Keep useful context, but pseudonymize the sender

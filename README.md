@@ -288,3 +288,16 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Android verlangt gegebenenfalls einmalig die Berechtigung, dass NYXO unbekannte Apps installieren darf.
 - Ein Update funktioniert nur mit derselben Signatur wie die installierte App. Die bestehende GitHub-Actions-Pipeline signiert die APK mit dem hinterlegten NYXO-Schlüssel.
 - Aufgaben und Einstellungen werden bei einer normalen Installation über die bestehende App aktualisiert, nicht durch vorherige Deinstallation.
+
+
+## Version 1.41 (versionCode 42)
+- Die ausführliche Gemini-Protokollierung ist jetzt separat ein- und ausschaltbar.
+- Standardmäßig werden keine vollständigen Request-/Response-Payloads gespeichert; technische Status- und Fehlerzusammenfassungen bleiben verfügbar.
+- Bei Aktivierung werden die tatsächlich gesendeten Requests sowie rohe und geparste Gemini-Antworten lokal protokolliert.
+- Die Pseudonymisierung bleibt eine unabhängige Einstellung und ist standardmäßig aktiviert.
+- Die Änderungen aus dem zweiten Quellcodearchiv wurden selektiv in NYXO 1.40 übernommen, ohne die ältere Versionsnummer oder die entfernte Datenschutz-Umschaltung zurückzuholen.
+
+
+## Version 1.42 (versionCode 43)
+- Übernimmt das überarbeitete Website-Design aus dem zusätzlichen Quellstand.
+- Behält die optionale ausführliche Debug-Protokollierung und die getrennte Pseudonymisierungseinstellung bei.
