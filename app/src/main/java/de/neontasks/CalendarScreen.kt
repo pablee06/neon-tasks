@@ -116,57 +116,94 @@ private fun readUpcomingEvents(context: Context): List<DeviceCalendarEvent> {
     return normalizeGermanHolidayEntries(result)
 }
 
-/** Vereinheitlicht bekannte Feiertagsnamen aus synchronisierten Kalendern.
- * Englische Varianten werden in deutsche Bezeichnungen überführt; identische
- * Feiertage am selben Tag erscheinen anschließend nur einmal.
+/**
+ * Vereinheitlicht Feiertagsnamen aus synchronisierten Kalendern.
+ * Die Funktion verändert ausschließlich die Darstellung in NYXO. Der
+ * Android-Kalender und seine Termine/Erinnerungen bleiben unverändert.
  */
 private fun normalizeGermanHolidayEntries(events: List<DeviceCalendarEvent>): List<DeviceCalendarEvent> {
-    val holidayNames = mapOf(
-        "new year's day" to "Neujahr", "new years day" to "Neujahr", "new year" to "Neujahr",
-        "good friday" to "Karfreitag", "easter sunday" to "Ostersonntag",
-        "easter monday" to "Ostermontag", "labour day" to "Tag der Arbeit",
-        "labor day" to "Tag der Arbeit", "ascension day" to "Christi Himmelfahrt",
-        "whit sunday" to "Pfingstsonntag", "pentecost sunday" to "Pfingstsonntag",
-        "whit monday" to "Pfingstmontag", "pentecost monday" to "Pfingstmontag",
-        "corpus christi" to "Fronleichnam", "german unity day" to "Tag der Deutschen Einheit",
-        "all saints' day" to "Allerheiligen", "all saints day" to "Allerheiligen",
+    fun key(value: String): String = value
+        .trim()
+        .lowercase(Locale.ROOT)
+        .replace("’", "'")
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
+
+    // Mehrere übliche Schreibweisen aus Google-/Outlook-Feiertagskalendern.
+    val englishNames = mapOf(
+        "new years day" to "Neujahr", "new year s day" to "Neujahr", "new year day" to "Neujahr", "new year" to "Neujahr",
+        "epiphany" to "Heilige Drei Könige", "three kings day" to "Heilige Drei Könige", "three kings" to "Heilige Drei Könige",
+        "good friday" to "Karfreitag", "easter friday" to "Karfreitag",
+        "easter sunday" to "Ostersonntag", "easter day" to "Ostersonntag",
+        "easter monday" to "Ostermontag",
+        "labour day" to "Tag der Arbeit", "labor day" to "Tag der Arbeit", "international workers day" to "Tag der Arbeit",
+        "ascension day" to "Christi Himmelfahrt", "ascension of jesus" to "Christi Himmelfahrt",
+        "whit sunday" to "Pfingstsonntag", "pentecost sunday" to "Pfingstsonntag", "whitsunday" to "Pfingstsonntag",
+        "whit monday" to "Pfingstmontag", "pentecost monday" to "Pfingstmontag", "whitmonday" to "Pfingstmontag",
+        "corpus christi" to "Fronleichnam", "feast of corpus christi" to "Fronleichnam",
+        "assumption day" to "Mariä Himmelfahrt", "assumption of mary" to "Mariä Himmelfahrt", "mary s assumption" to "Mariä Himmelfahrt",
+        "german unity day" to "Tag der Deutschen Einheit", "day of german unity" to "Tag der Deutschen Einheit",
+        "world children s day" to "Weltkindertag", "world childrens day" to "Weltkindertag",
+        "reformation day" to "Reformationstag", "reformation sunday" to "Reformationstag",
+        "all saints day" to "Allerheiligen", "all hallows day" to "Allerheiligen",
+        "repentance and prayer day" to "Buß- und Bettag", "day of repentance and prayer" to "Buß- und Bettag",
         "christmas eve" to "Heiligabend", "christmas day" to "1. Weihnachtstag",
-        "boxing day" to "2. Weihnachtstag", "second christmas day" to "2. Weihnachtstag",
-        "new year's eve" to "Silvester", "new years eve" to "Silvester",
-        "first advent" to "1. Advent", "first sunday of advent" to "1. Advent",
-        "second advent" to "2. Advent", "second sunday of advent" to "2. Advent",
-        "third advent" to "3. Advent", "third sunday of advent" to "3. Advent",
-        "fourth advent" to "4. Advent", "fourth sunday of advent" to "4. Advent"
-    )
-    val germanHolidayNames = setOf(
-        "neujahr", "karfreitag", "ostersonntag", "ostermontag", "tag der arbeit",
-        "christi himmelfahrt", "pfingstsonntag", "pfingstmontag", "fronleichnam",
-        "tag der deutschen einheit", "allerheiligen", "heiligabend", "1. weihnachtstag",
-        "2. weihnachtstag", "silvester"
-    )
-    fun canonical(title: String): Pair<String, Boolean> {
-        val clean = title.trim().replace(Regex("\\s+"), " ")
-        val key = clean.lowercase(Locale.ROOT).replace(Regex("[.!]$"), "")
-        holidayNames[key]?.let { return it to true }
-        val advent = when (key) {
-            "erster advent", "1 advent", "1. advent" -> "1. Advent"
-            "zweiter advent", "2 advent", "2. advent" -> "2. Advent"
-            "dritter advent", "3 advent", "3. advent" -> "3. Advent"
-            "vierter advent", "4 advent", "4. advent" -> "4. Advent"
+        "boxing day" to "2. Weihnachtstag", "st stephen s day" to "2. Weihnachtstag", "saint stephen s day" to "2. Weihnachtstag",
+        "second christmas day" to "2. Weihnachtstag", "new year s eve" to "Silvester", "new years eve" to "Silvester"
+    ).mapKeys { key(it.key) }
+
+    val germanNames = mapOf(
+        "neujahr" to "Neujahr", "heilige drei könige" to "Heilige Drei Könige", "karfreitag" to "Karfreitag",
+        "ostersonntag" to "Ostersonntag", "ostermontag" to "Ostermontag", "tag der arbeit" to "Tag der Arbeit",
+        "christi himmelfahrt" to "Christi Himmelfahrt", "pfingstsonntag" to "Pfingstsonntag", "pfingstmontag" to "Pfingstmontag",
+        "fronleichnam" to "Fronleichnam", "mariä himmelfahrt" to "Mariä Himmelfahrt", "mariae himmelfahrt" to "Mariä Himmelfahrt",
+        "maria himmelfahrt" to "Mariä Himmelfahrt", "tag der deutschen einheit" to "Tag der Deutschen Einheit",
+        "weltkindertag" to "Weltkindertag", "reformationstag" to "Reformationstag", "allerheiligen" to "Allerheiligen",
+        "buß und bettag" to "Buß- und Bettag", "buss und bettag" to "Buß- und Bettag", "heiligabend" to "Heiligabend", "1 weihnachtstag" to "1. Weihnachtstag",
+        "2 weihnachtstag" to "2. Weihnachtstag", "silvester" to "Silvester"
+    ).mapKeys { key(it.key) }
+
+    fun adventNumber(titleKey: String): Int? {
+        val ordinal = "(first|1st|1|one|second|2nd|2|two|third|3rd|3|three|fourth|4th|4|four)"
+        val number = when (Regex("^(?:the )?$ordinal(?: sunday)?(?: of| in)? advent(?: sunday)?$").matchEntire(titleKey)?.groupValues?.get(1)
+            ?: Regex("^advent $ordinal$").matchEntire(titleKey)?.groupValues?.get(1)) {
+            "first", "1st", "1", "one" -> 1
+            "second", "2nd", "2", "two" -> 2
+            "third", "3rd", "3", "three" -> 3
+            "fourth", "4th", "4", "four" -> 4
             else -> null
         }
-        if (advent != null) return advent to true
-        if (key in germanHolidayNames) return clean to true
-        return clean to false
-    }
-    val seenHolidays = mutableSetOf<String>()
-    return events.map { event ->
-        val (title, isHoliday) = canonical(event.title)
-        event.copy(title = title) to isHoliday
-    }.filter { (event, isHoliday) ->
-        if (!isHoliday) true else {
-            val day = java.time.Instant.ofEpochMilli(event.begin).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            seenHolidays.add("$day|${event.title.lowercase(Locale.ROOT)}")
+        if (number != null) return number
+        return when (titleKey) {
+            "erster advent", "erster adventssonntag", "1 advent", "1 adventssonntag" -> 1
+            "zweiter advent", "zweiter adventssonntag", "2 advent", "2 adventssonntag" -> 2
+            "dritter advent", "dritter adventssonntag", "3 advent", "3 adventssonntag" -> 3
+            "vierter advent", "vierter adventssonntag", "4 advent", "4 adventssonntag" -> 4
+            else -> null
         }
-    }.map { it.first }
+    }
+
+    data class Normalized(val event: DeviceCalendarEvent, val isHoliday: Boolean)
+    val seen = mutableSetOf<String>()
+    return events.map { event ->
+        val titleKey = key(event.title)
+        val advent = adventNumber(titleKey)
+        val germanName = germanNames[titleKey]
+        val englishName = englishNames[titleKey]
+        val normalized = when {
+            advent != null -> "${advent}. Advent"
+            germanName != null -> germanName
+            englishName != null -> englishName
+            else -> event.title.trim()
+        }
+        Normalized(event.copy(title = normalized), advent != null || germanName != null || englishName != null)
+    }.filter { item ->
+        if (!item.isHoliday) true
+        else {
+            val day = java.time.Instant.ofEpochMilli(item.event.begin)
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            seen.add("$day|${key(item.event.title)}")
+        }
+    }.map { it.event }
 }

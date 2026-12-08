@@ -313,3 +313,9 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Vereinheitlicht bekannte Feiertagsnamen auf deutsche Bezeichnungen und fasst doppelte Feiertagseinträge am selben Tag zusammen.
 - SMS, Instagram und eBay sind einzeln schaltbare Nachrichtenquellen.
 - Instagram und eBay werden über Android-Benachrichtigungen erkannt; deaktivierte Quellen werden vor der Gemini-Warteschlange verworfen.
+
+
+## NYXO 1.46 (versionCode 47)
+- Kalender: erweiterte Erkennung und deutsche Vereinheitlichung gängiger Feiertags- und Adventsbezeichnungen.
+- Doppelte erkannte Feiertage am selben Datum werden ausschließlich in der NYXO-Anzeige zusammengeführt.
+- Android-Kalendereinträge und Erinnerungen werden nicht verändert.
