@@ -57,6 +57,7 @@ import de.neontasks.data.ChatMessage
 import org.json.JSONObject
 import java.security.MessageDigest
 import de.neontasks.ai.ReminderWorker
+import de.neontasks.ai.AutomaticBackupManager
 import de.neontasks.ai.MessageQueue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -132,6 +133,12 @@ class MainActivity : ComponentActivity() {
         }
         val reminderPrefs = getSharedPreferences("neon_ai_settings", MODE_PRIVATE)
         if (reminderPrefs.getBoolean("smart_reminders_enabled", true)) ReminderWorker.schedule(this) else ReminderWorker.cancel(this)
+        try {
+            AutomaticBackupManager.restoreIfDatabaseMissing(this)
+        } catch (error: Exception) {
+            DebugLog.write(this, "BACKUP_RESTORE_FAILED", "${error.javaClass.simpleName}: ${error.message}")
+        }
+        AutomaticBackupManager.schedule(this, AutomaticBackupManager.isEnabled(this))
         val database = AppDatabase.get(this)
         val dao = database.taskDao()
         // Recover durable messages when the user opens NYXO, even if the notification
@@ -909,6 +916,9 @@ private fun SettingsScreen(
     var updateChecking by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("Suche nach verfügbaren NYXO-Updates …") }
     var downloadedUpdateVersion by remember { mutableStateOf(NyxoUpdateManager.savedDownloadVersion(context)) }
+    var automaticBackupEnabled by remember { mutableStateOf(AutomaticBackupManager.isEnabled(context)) }
+    var backupStatus by remember { mutableStateOf("Letzte Sicherung: " + AutomaticBackupManager.lastSuccess(context).takeIf { it > 0L }?.let { java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.GERMANY).format(java.util.Date(it)) } .orEmpty().ifBlank { "noch keine" }) }
+    var backupBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         updateChecking = true
@@ -1141,6 +1151,31 @@ private fun SettingsScreen(
                 Text("KI-GEDÄCHTNIS", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("NYXO speichert die letzten Nachrichten je Absender und Quelle lokal, damit Folge-Nachrichten besser verstanden werden. Der Gesprächskontext wird zusammen mit der aktuellen Nachricht an Gemini gesendet.", color = Muted, fontSize = 11.sp)
                 OutlinedButton(onClick = onClearMemory, modifier = Modifier.fillMaxWidth()) { Text("Gespeicherten Gesprächskontext löschen") }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("VERSCHLÜSSELTE DATENSICHERUNG", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                SettingSwitch("Automatische lokale Sicherung (alle 24 Stunden)", automaticBackupEnabled) { enabled ->
+                    automaticBackupEnabled = enabled
+                    AutomaticBackupManager.setEnabled(context, enabled)
+                    backupStatus = if (enabled) "Automatische Sicherung aktiviert." else "Automatische Sicherung deaktiviert."
+                }
+                Text("NYXO erstellt verschlüsselte Sicherungen im privaten App-Speicher und behält die letzten drei. Sie werden bei fehlender Datenbank automatisch wiederhergestellt. Der Schlüssel bleibt im Android-Keystore dieser Installation.", color = Muted, fontSize = 11.sp)
+                Text(backupStatus, color = Muted, fontSize = 11.sp)
+                Button(onClick = {
+                    settingsScope.launch {
+                        backupBusy = true
+                        try {
+                            val file = withContext(Dispatchers.IO) { AutomaticBackupManager.create(context) }
+                            backupStatus = "Sicherung erstellt: ${file.name}"
+                        } catch (error: Exception) {
+                            backupStatus = "Sicherung fehlgeschlagen: ${error.message ?: error.javaClass.simpleName}"
+                            DebugLog.write(context, "BACKUP_MANUAL_FAILED", backupStatus)
+                        } finally { backupBusy = false }
+                    }
+                }, enabled = !backupBusy, modifier = Modifier.fillMaxWidth()) { Text(if (backupBusy) "Sichere Daten …" else "Jetzt Sicherung erstellen") }
             }
         }
 

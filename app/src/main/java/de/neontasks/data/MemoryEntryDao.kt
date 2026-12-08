@@ -27,4 +27,7 @@ interface MemoryEntryDao {
 
     @Query("DELETE FROM memory_entries")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM memory_entries WHERE expiresAt IS NOT NULL AND expiresAt <= :now")
+    suspend fun removeExpired(now: Long): Int
 }

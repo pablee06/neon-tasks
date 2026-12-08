@@ -301,3 +301,10 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 ## Version 1.42 (versionCode 43)
 - Übernimmt das überarbeitete Website-Design aus dem zusätzlichen Quellstand.
 - Behält die optionale ausführliche Debug-Protokollierung und die getrennte Pseudonymisierungseinstellung bei.
+
+## NYXO 1.43 (versionCode 44)
+- Zentraler Intelligence Core für Langzeitgedächtnis und Aufgabenabhängigkeiten.
+- Aufgabenketten-Status mit freigegebenen und blockierten Aufgaben sowie Prüfung gegen zirkuläre Abhängigkeiten.
+- Langzeitgedächtnis führt ähnliche Einträge zusammen und entfernt abgelaufene Einträge.
+- Verschlüsselte lokale Sicherungen, automatische 24-Stunden-Sicherung, manuelle Sicherung und Wiederherstellung bei fehlender Datenbankdatei.
+- Die Sicherung ist an den Android-Keystore dieser Installation gebunden und ersetzt keinen externen Export für den Fall einer Deinstallation.

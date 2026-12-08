@@ -111,7 +111,14 @@ object GeminiTaskAnalyzer {
         val previousMemory = memoryDao.get(source, sender)?.recentMessages.orEmpty()
         // Same sender can appear in WhatsApp, SMS and Gmail; combine recent context across channels.
         val crossSourceMemory = if (sender.isNotBlank()) memoryDao.getBySenderAcrossSources(sender).sortedBy { it.updatedAt }.joinToString("\n") { it.recentMessages } else ""
-        val conversationMemory = (crossSourceMemory.ifBlank { previousMemory }).takeLast(4000)
+        val durableMemory = try {
+            NyxoIntelligenceCore(context).buildMemoryContext(message, 6)
+        } catch (error: Exception) {
+            DebugLog.write(context, "GEMINI_LONG_TERM_MEMORY_FAILED", "TRACE_ID=$traceId | ${error.javaClass.simpleName}")
+            ""
+        }
+        val conversationMemory = listOf(crossSourceMemory.ifBlank { previousMemory }, durableMemory)
+            .filter { it.isNotBlank() }.joinToString("\n") { it }.takeLast(6000)
         val pseudonymizationEnabled = prefs.getBoolean("privacy_pseudonyms_enabled", true)
         val privacy = LocalPseudonymizer(
             enabled = pseudonymizationEnabled,

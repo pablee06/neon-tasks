@@ -44,12 +44,38 @@ object GeminiChatService {
     }
 
     suspend fun process(context: Context, currentMessageId: String): Result = withContext(Dispatchers.IO) {
-        val key = SecureKeyStore.read(context) ?: throw IllegalStateException("Gemini-API-Key fehlt")
         val db = AppDatabase.get(context)
         val dao = db.chatMessageDao()
         val userMessage = dao.getById(currentMessageId) ?: throw IllegalStateException("Chatnachricht nicht gefunden")
         val userText = userMessage.content
         val attachmentName = userMessage.attachmentName
+        val normalized = userText.trim()
+        val lower = normalized.lowercase(java.util.Locale.ROOT)
+        val rememberPrefixes = listOf("merk dir ", "merke dir ", "speichere dir ", "behalte im gedächtnis ")
+        val forgetPrefixes = listOf("vergiss ", "lösche aus deinem gedächtnis ", "entferne aus deinem gedächtnis ")
+        val rememberPrefix = rememberPrefixes.firstOrNull { lower.startsWith(it) }
+        val forgetPrefix = forgetPrefixes.firstOrNull { lower.startsWith(it) }
+        if (rememberPrefix != null) {
+            val fact = normalized.substring(rememberPrefix.length).trim().trimEnd('.', '!', ' ')
+            if (fact.isNotBlank()) {
+                NyxoIntelligenceCore(context).rememberExplicitly("nutzerwissen", fact)
+                val reply = "Gespeichert. Ich verwende diese Information künftig als lokalen Gedächtniskontext."
+                dao.insert(ChatMessage(UUID.randomUUID().toString(), "assistant", reply))
+                dao.insert(ChatMessage("status-$currentMessageId", "status", "Lokal gespeichert · keine Gemini-Anfrage gesendet", "", System.currentTimeMillis()))
+                DebugLog.write(context, "MEMORY_EXPLICIT_SAVE", "TRACE_ID=$currentMessageId | Explizite lokale Gedächtnisnotiz gespeichert")
+                return@withContext Result(reply)
+            }
+        }
+        if (forgetPrefix != null) {
+            val target = normalized.substring(forgetPrefix.length).trim().trimEnd('.', '!', ' ')
+            val removed = NyxoIntelligenceCore(context).forgetMatching(target)
+            val reply = if (removed > 0) "$removed passende Gedächtnisnotiz(en) deaktiviert." else "Dazu habe ich keine passende Gedächtnisnotiz gefunden."
+            dao.insert(ChatMessage(UUID.randomUUID().toString(), "assistant", reply))
+            dao.insert(ChatMessage("status-$currentMessageId", "status", "Gedächtnis lokal bearbeitet · keine Gemini-Anfrage gesendet", "", System.currentTimeMillis()))
+            DebugLog.write(context, "MEMORY_EXPLICIT_FORGET", "TRACE_ID=$currentMessageId | Deaktivierte Einträge=$removed")
+            return@withContext Result(reply)
+        }
+        val key = SecureKeyStore.read(context) ?: throw IllegalStateException("Gemini-API-Key fehlt")
         val transcript = dao.recent(40).filter { it.role == "user" || it.role == "assistant" }.reversed()
         val privacyPrefs = context.getSharedPreferences("neon_ai_settings", Context.MODE_PRIVATE)
         val privacy = LocalPseudonymizer(

@@ -19,6 +19,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY createdAt DESC LIMIT 50")
     suspend fun openTasksForContext(): List<Task>
 
+    @Query("SELECT * FROM tasks ORDER BY createdAt DESC LIMIT 500")
+    suspend fun allTasksSnapshot(): List<Task>
+
     @Query("SELECT EXISTS(SELECT 1 FROM tasks WHERE done = 0 AND lower(trim(title)) = lower(trim(:title)) AND COALESCE(dueDate, '') = COALESCE(:dueDate, '') AND category = :category)")
     suspend fun existsOpenTaskByTitleAndDate(title: String, dueDate: String?, category: String): Boolean
 
