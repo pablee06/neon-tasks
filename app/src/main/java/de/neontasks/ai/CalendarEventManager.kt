@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
+import de.neontasks.BadenWuerttembergHolidayCalendar
+import java.time.Instant
+import java.time.ZoneId
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,7 +31,21 @@ object CalendarEventManager {
             val place = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
             while (cursor.moveToNext()) result.add(Event(cursor.getLong(id), cursor.getString(title).orEmpty(), cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else ""))
         }
-        return result
+        val zone = ZoneId.systemDefault()
+        val startDate = Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
+        val endDate = Instant.ofEpochMilli(end).atZone(zone).toLocalDate().plusDays(1)
+        val ordinaryEvents = result.filterNot { BadenWuerttembergHolidayCalendar.isHolidayTitle(it.title) }
+        val localHolidays = BadenWuerttembergHolidayCalendar.between(startDate, endDate).mapIndexed { index, holiday ->
+            val startMillis = holiday.date.atStartOfDay(zone).toInstant().toEpochMilli()
+            Event(
+                id = Long.MIN_VALUE + index,
+                title = holiday.title,
+                begin = startMillis,
+                end = holiday.date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+                location = ""
+            )
+        }
+        return (ordinaryEvents + localHolidays).sortedBy { it.begin }
     }
 
     private fun calendarCanEdit(context: Context, calendarId: Long): Boolean {

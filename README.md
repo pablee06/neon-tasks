@@ -319,3 +319,10 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Kalender: erweiterte Erkennung und deutsche Vereinheitlichung gängiger Feiertags- und Adventsbezeichnungen.
 - Doppelte erkannte Feiertage am selben Datum werden ausschließlich in der NYXO-Anzeige zusammengeführt.
 - Android-Kalendereinträge und Erinnerungen werden nicht verändert.
+
+
+## NYXO 1.47 (versionCode 48)
+
+- Eigener lokaler Feiertagskalender für Baden-Württemberg mit deutschen Feiertagsnamen und Adventssonntagen.
+- Feiertage aus externen Kalendern werden in NYXO nicht zusätzlich angezeigt oder an die Gemini-Kalenderanalyse weitergereicht.
+- Normale Android-Kalendertermine bleiben erhalten; externe Einträge werden nicht verändert oder gelöscht.
