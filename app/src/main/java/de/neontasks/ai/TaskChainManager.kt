@@ -7,7 +7,9 @@ import de.neontasks.data.Task
 class TaskChainManager(private val database: AppDatabase) {
     data class ChainStatus(val ready: List<Task>, val blocked: Map<Long, List<Long>>, val completed: Int, val total: Int)
 
-    suspend fun status(tasks: List<Task> = database.taskDao().allTasksSnapshot()): ChainStatus {
+    suspend fun status(): ChainStatus = status(database.taskDao().allTasksSnapshot())
+
+    suspend fun status(tasks: List<Task>): ChainStatus {
         val byId = tasks.associateBy { it.id }
         val blocked = linkedMapOf<Long, List<Long>>()
         val ready = mutableListOf<Task>()

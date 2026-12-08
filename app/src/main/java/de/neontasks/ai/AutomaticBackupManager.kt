@@ -46,7 +46,9 @@ object AutomaticBackupManager {
 
     fun create(context: Context): File {
         val db = AppDatabase.get(context)
-        db.openHelper.writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+            if (cursor.moveToFirst()) { /* Consume the checkpoint result before copying the database. */ }
+        }
         val source = context.getDatabasePath("neon_tasks.db")
         check(source.exists()) { "Datenbankdatei nicht gefunden" }
         val plain = File(context.cacheDir, "nyxo-backup-tmp.db")

@@ -309,7 +309,7 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Verschlüsselte lokale Sicherungen, automatische 24-Stunden-Sicherung, manuelle Sicherung und Wiederherstellung bei fehlender Datenbankdatei.
 - Die Sicherung ist an den Android-Keystore dieser Installation gebunden und ersetzt keinen externen Export für den Fall einer Deinstallation.
 
-## NYXO 1.44 (versionCode 45)
+## NYXO 1.45 (versionCode 45)
 - Vereinheitlicht bekannte Feiertagsnamen auf deutsche Bezeichnungen und fasst doppelte Feiertagseinträge am selben Tag zusammen.
 - SMS, Instagram und eBay sind einzeln schaltbare Nachrichtenquellen.
 - Instagram und eBay werden über Android-Benachrichtigungen erkannt; deaktivierte Quellen werden vor der Gemini-Warteschlange verworfen.

@@ -21,7 +21,8 @@ class NyxoIntelligenceCore(context: Context) {
         }
     }
 
-    suspend fun taskChainStatus(tasks: List<Task> = database.taskDao().openTasksForContext()) = taskChains.status(tasks)
+    suspend fun taskChainStatus() = taskChains.status(database.taskDao().openTasksForContext())
+    suspend fun taskChainStatus(tasks: List<Task>) = taskChains.status(tasks)
     suspend fun validateDependencies(taskId: Long, dependencies: List<Long>) = taskChains.validateDependencies(taskId, dependencies)
     suspend fun rememberExplicitly(category: String, content: String, source: String = "explicit-user-request"): MemoryEntry =
         memoryManager.learnOrUpdate(category, content, source, 1.0)
