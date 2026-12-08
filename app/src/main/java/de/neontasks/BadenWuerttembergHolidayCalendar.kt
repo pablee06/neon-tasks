@@ -13,7 +13,7 @@ object BadenWuerttembergHolidayCalendar {
     data class Holiday(val date: LocalDate, val title: String)
 
     private val knownHolidayTitles = setOf(
-        "neujahr", "new years day", "new year s day", "new year",
+        "neujahr", "new years day", "new year s day", "new year", "new years", "new year day", "new year s", "new year s day observed",
         "heilige drei konige", "epiphany", "three kings day", "three kings",
         "karfreitag", "good friday", "easter friday",
         "ostermontag", "easter monday",
@@ -23,8 +23,8 @@ object BadenWuerttembergHolidayCalendar {
         "fronleichnam", "corpus christi", "feast of corpus christi",
         "tag der deutschen einheit", "german unity day", "day of german unity",
         "allerheiligen", "all saints day", "all hallows day",
-        "1 weihnachtstag", "christmas day",
-        "2 weihnachtstag", "second christmas day", "boxing day", "st stephen s day", "saint stephen s day",
+        "1 weihnachtstag", "christmas day", "christmas", "christmas holiday", "christmas day observed",
+        "2 weihnachtstag", "second christmas day", "boxing day", "st stephen s day", "saint stephen s day", "day after christmas",
         "erster advent", "erster adventssonntag", "1 advent", "1 adventssonntag",
         "zweiter advent", "zweiter adventssonntag", "2 advent", "2 adventssonntag",
         "dritter advent", "dritter adventssonntag", "3 advent", "3 adventssonntag",
@@ -38,6 +38,10 @@ object BadenWuerttembergHolidayCalendar {
     fun isHolidayTitle(title: String): Boolean {
         val key = normalize(title)
         if (key in knownHolidayTitles) return true
+        // Manche Feiertagsanbieter hängen Zusätze wie "(Observed)" oder das Jahr an.
+        val compact = key.replace(" ", "")
+        if (compact.startsWith("newyear") || compact.startsWith("christmas") || compact.startsWith("boxingday")) return true
+        if (key.startsWith("1st christmas day") || key.startsWith("2nd christmas day")) return true
         return Regex("^(first|1st|1|one|second|2nd|2|two|third|3rd|3|three|fourth|4th|4|four)( sunday of)? advent( sunday)?$")
             .matches(key)
     }

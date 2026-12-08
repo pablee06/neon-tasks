@@ -103,7 +103,8 @@ private fun readUpcomingEvents(context: Context): List<DeviceCalendarEvent> {
     val begin = System.currentTimeMillis()
     val end = begin + 30L * 24L * 60L * 60L * 1000L
     val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(begin.toString()).appendPath(end.toString()).build()
-    val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION)
+    val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.CALENDAR_ID)
+    val holidayCalendarIds = HolidayCalendarSourceFilter.holidayCalendarIds(context)
     val result = mutableListOf<DeviceCalendarEvent>()
     context.contentResolver.query(uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { cursor ->
         val idIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
@@ -111,16 +112,20 @@ private fun readUpcomingEvents(context: Context): List<DeviceCalendarEvent> {
         val beginIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
         val endIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
         val locationIndex = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
+        val calendarIdIndex = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
         while (cursor.moveToNext()) {
-            result.add(DeviceCalendarEvent(cursor.getLong(idIndex), cursor.getString(titleIndex).orEmpty(), cursor.getLong(beginIndex), cursor.getLong(endIndex), if (locationIndex >= 0) cursor.getString(locationIndex).orEmpty() else ""))
+            val title = cursor.getString(titleIndex).orEmpty()
+            val calendarId = cursor.getLong(calendarIdIndex)
+            if (calendarId in holidayCalendarIds || BadenWuerttembergHolidayCalendar.isHolidayTitle(title)) continue
+            result.add(DeviceCalendarEvent(cursor.getLong(idIndex), title, cursor.getLong(beginIndex), cursor.getLong(endIndex), if (locationIndex >= 0) cursor.getString(locationIndex).orEmpty() else ""))
         }
     }
     val zone = ZoneId.systemDefault()
     val startDate = java.time.Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
     val endDate = java.time.Instant.ofEpochMilli(end).atZone(zone).toLocalDate().plusDays(1)
-    // Externe Feiertagskalender werden nicht übernommen. NYXO erzeugt seine
-    // eigenen deutschen Feiertage und Adventssonntage für Baden-Württemberg.
-    val ordinaryEvents = result.filterNot { BadenWuerttembergHolidayCalendar.isHolidayTitle(it.title) }
+    // Feiertagsquellen und erkannte Feiertagstitel wurden bereits beim Einlesen ausgeschlossen.
+    // NYXO erzeugt ausschließlich die deutschen Einträge für Baden-Württemberg.
+    val ordinaryEvents = result
     val localHolidays = BadenWuerttembergHolidayCalendar.between(startDate, endDate).mapIndexed { index, holiday ->
         val startMillis = holiday.date.atStartOfDay(zone).toInstant().toEpochMilli()
         DeviceCalendarEvent(

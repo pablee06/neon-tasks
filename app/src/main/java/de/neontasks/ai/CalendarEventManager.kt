@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import de.neontasks.BadenWuerttembergHolidayCalendar
+import de.neontasks.HolidayCalendarSourceFilter
 import java.time.Instant
 import java.time.ZoneId
 import androidx.core.content.ContextCompat
@@ -21,7 +22,8 @@ object CalendarEventManager {
         val begin = System.currentTimeMillis()
         val end = begin + days.toLong() * 24L * 60L * 60L * 1000L
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(begin.toString()).appendPath(end.toString()).build()
-        val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION)
+        val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.CALENDAR_ID)
+        val holidayCalendarIds = HolidayCalendarSourceFilter.holidayCalendarIds(context)
         val result = mutableListOf<Event>()
         context.contentResolver.query(uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { cursor ->
             val id = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
@@ -29,12 +31,17 @@ object CalendarEventManager {
             val start = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
             val finish = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val place = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
-            while (cursor.moveToNext()) result.add(Event(cursor.getLong(id), cursor.getString(title).orEmpty(), cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else ""))
+            val calendarId = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
+            while (cursor.moveToNext()) {
+                val eventTitle = cursor.getString(title).orEmpty()
+                if (cursor.getLong(calendarId) in holidayCalendarIds || BadenWuerttembergHolidayCalendar.isHolidayTitle(eventTitle)) continue
+                result.add(Event(cursor.getLong(id), eventTitle, cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else ""))
+            }
         }
         val zone = ZoneId.systemDefault()
         val startDate = Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
         val endDate = Instant.ofEpochMilli(end).atZone(zone).toLocalDate().plusDays(1)
-        val ordinaryEvents = result.filterNot { BadenWuerttembergHolidayCalendar.isHolidayTitle(it.title) }
+        val ordinaryEvents = result
         val localHolidays = BadenWuerttembergHolidayCalendar.between(startDate, endDate).mapIndexed { index, holiday ->
             val startMillis = holiday.date.atStartOfDay(zone).toInstant().toEpochMilli()
             Event(
