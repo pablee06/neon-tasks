@@ -164,6 +164,8 @@ object TaskNotifications {
             val intent = Intent(context, TaskConfirmationReceiver::class.java).apply {
                 this.action = action
                 putExtra(TaskConfirmationReceiver.EXTRA_CANDIDATE, candidate.toString())
+                putExtra(TaskConfirmationReceiver.EXTRA_SOURCE, source)
+                putExtra(TaskConfirmationReceiver.EXTRA_SENDER, sender)
                 putExtra(TaskConfirmationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             }
             return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -177,17 +179,19 @@ object TaskNotifications {
         val formatter = java.text.SimpleDateFormat("EEE, dd.MM. · HH:mm", java.util.Locale.GERMANY)
         val oldTimeText = if (oldStart > 0L) formatter.format(java.util.Date(oldStart)) else "bisheriger Zeitpunkt unbekannt"
         val newTimeText = if (start > 0L) formatter.format(java.util.Date(start)) else "Zeitpunkt bleibt unverändert"
+        val isCancellation = candidate.optString("action").equals("CANCEL", true)
+        val newDescription = candidate.optString("new_description")
         val notification = baseBuilder(context)
-            .setContentTitle("NYXO · Terminänderung erkannt")
-            .setContentText(newTitle)
+            .setContentTitle(if (isCancellation) "NYXO · Terminabsage erkannt" else "NYXO · Terminänderung erkannt")
+            .setContentText(if (isCancellation) oldTitle else newTitle)
             .setSubText(sourceLine(source, sender))
-            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle("Soll NYXO diesen Termin ändern?").bigText("$oldTitle → $newTitle\nBisher: $oldTimeText\nNeu: $newTimeText\n\n${candidate.optString("reason", "Änderung in einer Nachricht erkannt")}").setSummaryText("Kalenderänderung bestätigen"))
-            .addAction(R.drawable.ic_notification_check, "Termin ändern", confirm)
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(if (isCancellation) "Soll NYXO diesen Termin absagen?" else "Soll NYXO diesen Termin ändern?").bigText(if (isCancellation) "$oldTitle\nBisher: $oldTimeText\n\n${candidate.optString("reason", "Absage in einer Nachricht erkannt")}" else "$oldTitle → $newTitle\nBisher: $oldTimeText\nNeu: $newTimeText${if (newDescription.isNotBlank()) "\nZusatzinfo: ${newDescription.take(240)}" else ""}\n\n${candidate.optString("reason", "Änderung in einer Nachricht erkannt")}").setSummaryText(if (isCancellation) "Terminabsage bestätigen" else "Kalenderänderung bestätigen"))
+            .addAction(R.drawable.ic_notification_check, if (isCancellation) "Termin absagen" else "Termin ändern", confirm)
             .addAction(R.drawable.ic_notification_close, "Ignorieren", dismiss)
             .setAutoCancel(false)
             .build()
         ensureChannel(context).notify(notificationId, notification)
-        DebugLog.write(context, "CALENDAR_CONFIRMATION_REQUESTED", "TRACE_ID=$traceId | eventId=$eventId | title=$newTitle")
+        DebugLog.write(context, "CALENDAR_CONFIRMATION_REQUESTED", "TRACE_ID=$traceId | eventId=$eventId | action=${candidate.optString("action")} | title=$newTitle")
     }
 
 

@@ -19,6 +19,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY createdAt DESC LIMIT 50")
     suspend fun openTasksForContext(): List<Task>
 
+    // Abgesagte Aufgaben bleiben als Verlauf erhalten, damit eine spätere Rücknahme erkannt werden kann.
+    @Query("SELECT * FROM tasks WHERE done = 1 AND analysisReason LIKE 'Abgesagt:%' ORDER BY createdAt DESC LIMIT 20")
+    suspend fun cancelledTasksForContext(): List<Task>
+
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC LIMIT 500")
     suspend fun allTasksSnapshot(): List<Task>
 

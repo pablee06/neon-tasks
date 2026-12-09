@@ -333,3 +333,14 @@ Chat-Anfragen werden lokal einmal gespeichert und über WorkManager verarbeitet.
 - Englische Varianten und erweiterte Feiertagstitel wie „New Year's Day (Observed)“ oder „Christmas Day“ werden zusätzlich erkannt.
 - NYXO erzeugt weiterhin ausschließlich die eigenen deutschen Feiertage und Adventssonntage für Baden-Württemberg.
 - Normale Termine aus anderen Kalendern bleiben erhalten; Android-/Google-Kalendereinträge werden nicht gelöscht oder verändert.
+
+
+## NYXO 1.49 (versionCode 50)
+
+- Kontextintelligenz verknüpft relevante Nachrichten über unterschiedliche Quellen hinweg anhand ihres Inhalts mit offenen Aufgaben und Gesprächsverläufen.
+- Spätere Nachrichten können frühere Informationen ergänzen, Termine verschieben oder Absagen zurücknehmen; bei mehrdeutiger Zuordnung bleibt NYXO vorsichtig und fragt nach.
+- Zusätzliche Informationen zu einer bestehenden Aufgabe werden als Kontextnotiz gespeichert.
+- Aufgabenabsagen werden im System-Center zur Bestätigung vorgelegt und erst nach Bestätigung als abgesagt markiert. Der Verlauf bleibt erhalten, damit eine spätere Rücknahme erkannt werden kann.
+- Eindeutige Kalenderabsagen werden mit Bestätigung vorgeschlagen; wiederkehrende und nicht beschreibbare Termine sind geschützt.
+- Kalenderänderungen können neue Beschreibungen ergänzen und prüfen vor dem Schreiben, ob der Termin zwischenzeitlich verändert wurde.
+- Gemini-Pseudonyme werden lokal wiederhergestellt, bevor die Antwort mit lokalen Aufgaben und Kalenderdaten abgeglichen wird.

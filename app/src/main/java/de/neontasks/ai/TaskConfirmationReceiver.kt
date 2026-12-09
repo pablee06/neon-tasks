@@ -33,8 +33,8 @@ class TaskConfirmationReceiver : BroadcastReceiver() {
                     val candidate = JSONObject(intent.getStringExtra(EXTRA_CANDIDATE).orEmpty())
                     val eventId = candidate.optLong("event_id", -1L)
                     if (eventId > 0L) {
-                        val changed = CalendarEventManager.update(context, eventId, candidate)
-                        DebugLog.write(context, if (changed) "CALENDAR_UPDATE_CONFIRMED" else "CALENDAR_UPDATE_NOT_APPLIED", "eventId=$eventId")
+                        val changed = CalendarEventManager.createFromCandidate(context, candidate, intent.getStringExtra(EXTRA_SOURCE).orEmpty(), intent.getStringExtra(EXTRA_SENDER).orEmpty())
+                        DebugLog.write(context, if (changed) "CALENDAR_ACTION_CONFIRMED" else "CALENDAR_ACTION_NOT_APPLIED", "eventId=$eventId | action=${candidate.optString("action")}")
                     }
                     return@launch
                 }

@@ -81,27 +81,31 @@ fun BenachrichtigungszentraleScreen(
                                 runCatching { org.json.JSONObject(decision.candidateJson) }.getOrNull()
                             }
                             val reviewOnly = candidate?.optBoolean("review_only", false) == true
-                            if (reviewOnly) Text("GEMINI BENÖTIGT DEINE PRÜFUNG", color = Color(0xFFFFC66D), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-                            val title = candidate?.optString("title")?.takeIf { it.isNotBlank() } ?: "Aufgabenvorschlag"
+                            val cancellation = candidate?.optString("decision_type") == "TASK_CANCEL"
+                            if (cancellation) Text("AUFGABENABSAGE · BESTÄTIGUNG ERFORDERLICH", color = Color(0xFFFF8B72), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                            else if (reviewOnly) Text("GEMINI BENÖTIGT DEINE PRÜFUNG", color = Color(0xFFFFC66D), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                            val title = (if (cancellation) candidate?.optString("task_title")?.takeIf { it.isNotBlank() } else candidate?.optString("title")?.takeIf { it.isNotBlank() })
+                                ?: "Aufgabenvorschlag"
                             Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val details = buildList {
                                 candidate?.optString("category")?.takeIf { it.isNotBlank() && it != "null" }?.let { add(it) }
                                 candidate?.optString("due_date")?.takeIf { it.isNotBlank() && it != "null" }?.let { add("Fällig: $it") }
                                 candidate?.optInt("estimated_duration_minutes", 0)?.takeIf { it > 0 }?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 > 0) " ${it % 60} min" else ""}" else "$it min") }
                             }
-                            if (details.isNotEmpty()) Text(details.joinToString("  ·  "), color = Color(0xFF48DDF5), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (details.isNotEmpty() && !cancellation) Text(details.joinToString("  ·  "), color = Color(0xFF48DDF5), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (cancellation) Text(candidate?.optString("reason").orEmpty(), color = Color(0xFFFFB49F), fontSize = 11.sp, lineHeight = 16.sp)
                             Text("„${decision.message.take(420)}${if (decision.message.length > 420) "…" else ""}“", color = Color(0xFFB6C5D8), fontSize = 12.sp, lineHeight = 18.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             when (decision.status) {
                                 "OPEN" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { onAccept(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF164D50))) {
-                                        Text(if (reviewOnly) "Als Prüfaufgabe speichern" else "Als Aufgabe hinzufügen", fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Text(when { cancellation -> "Absage bestätigen"; reviewOnly -> "Als Prüfaufgabe speichern"; else -> "Als Aufgabe hinzufügen" }, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                     OutlinedButton(onClick = { onIgnore(decision) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB6C5D8))) {
                                         Text("Ignorieren", fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                 }
-                                "ACCEPTED" -> Text(if (reviewOnly) "✓ Als Prüfaufgabe gespeichert" else "✓ Als Aufgabe übernommen", color = Color(0xFF64E0B0), fontSize = 12.sp)
-                                else -> Text("Ignoriert · Keine Aufgabe erstellt", color = Color(0xFF91A4BD), fontSize = 12.sp)
+                                "ACCEPTED" -> Text(when { cancellation -> "✓ Absage bestätigt · Aufgabe als abgesagt markiert"; reviewOnly -> "✓ Als Prüfaufgabe gespeichert"; else -> "✓ Als Aufgabe übernommen" }, color = Color(0xFF64E0B0), fontSize = 12.sp)
+                                else -> Text(if (cancellation) "Absage verworfen · Aufgabe bleibt bestehen" else "Ignoriert · Keine Aufgabe erstellt", color = Color(0xFF91A4BD), fontSize = 12.sp)
                             }
                         }
                     }

@@ -286,8 +286,10 @@ class MainActivity : ComponentActivity() {
                                     onToggle = { task, checked ->
                                         scope.launch {
                                             try {
-                                                val changed = dao.setDone(task.id, checked)
-                                                DebugLog.write(this@MainActivity, "TASK_STATUS", "Aufgabe ${task.id} '${task.title}' -> done=$checked | DB-Zeilen=$changed")
+                                                val wasCancelled = task.analysisReason.startsWith("Abgesagt:")
+                                                val restoredReason = if (!checked && wasCancelled) task.analysisReason.substringAfter(" | Vorher: ", "") else task.analysisReason
+                                                dao.update(task.copy(done = checked, analysisReason = restoredReason))
+                                                DebugLog.write(this@MainActivity, "TASK_STATUS", "Aufgabe ${task.id} '${task.title}' -> done=$checked | manuell geändert=${wasCancelled && !checked}")
                                                 TasksWidgetProvider.refresh(this@MainActivity)
                                             } catch (e: Exception) {
                                                 DebugLog.write(this@MainActivity, "DATABASE_ERROR", "Statusänderung für Aufgabe ${task.id} fehlgeschlagen: ${e.message}\n${e.stackTraceToString()}")
@@ -424,6 +426,27 @@ class MainActivity : ComponentActivity() {
                                         scope.launch {
                                             try {
                                                 val candidate = JSONObject(decision.candidateJson)
+                                                if (candidate.optString("decision_type") == "TASK_CANCEL") {
+                                                    val taskId = candidate.optLong("task_id", -1L)
+                                                    val cancelled = database.withTransaction {
+                                                        val current = dao.byId(taskId)
+                                                        if (database.pendingDecisionDao().get(decision.id)?.status != "OPEN" || current == null || current.done) {
+                                                            false
+                                                        } else {
+                                                            val reason = candidate.optString("reason", "Absage bestätigt").take(180)
+                                                            dao.update(current.copy(done = true, analysisReason = "Abgesagt: $reason | Vorher: ${current.analysisReason}".take(500)))
+                                                            database.pendingDecisionDao().setStatus(decision.id, "ACCEPTED")
+                                                            true
+                                                        }
+                                                    }
+                                                    if (cancelled) {
+                                                        TasksWidgetProvider.refresh(this@MainActivity)
+                                                        DebugLog.write(this@MainActivity, "TASK_CANCELLATION_CONFIRMED", "decision=${decision.id} | taskId=$taskId | als abgesagt markiert, Verlauf bleibt erhalten")
+                                                    } else {
+                                                        DebugLog.write(this@MainActivity, "TASK_CANCELLATION_STALE", "decision=${decision.id} | taskId=$taskId | Aufgabe nicht mehr offen")
+                                                    }
+                                                    return@launch
+                                                }
                                                 val title = candidate.optString("title").trim().take(180)
                                                 if (title.isNotBlank()) {
                                                     val dueDate = candidate.optString("due_date").takeIf { it.isNotBlank() && it != "null" }
@@ -578,10 +601,12 @@ private fun TasksScreen(
     onToggle: (Task, Boolean) -> Unit,
     onDelete: (Task) -> Unit
 ) {
-    val done = tasks.count { it.done }
-    val open = tasks.size - done
+    val cancelled = tasks.count { it.done && it.analysisReason.startsWith("Abgesagt:") }
+    val done = tasks.count { it.done && !it.analysisReason.startsWith("Abgesagt:") }
+    val open = tasks.size - done - cancelled
+    val activeTotal = tasks.size - cancelled
     val taskById = tasks.associateBy { it.id }
-    val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
+    val progress = if (activeTotal <= 0) 0f else done.toFloat() / activeTotal
     var taskPendingDelete by remember { mutableStateOf<Task?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -601,7 +626,7 @@ private fun TasksScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("TAGESFORTSCHRITT", color = Color(0xFFB4C9DA), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text(if (tasks.isEmpty()) "Starte mit deiner ersten Aufgabe" else if (open == 0) "Alles erledigt. Stark." else "$open Aufgaben warten auf dich" , color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (tasks.isEmpty()) "Starte mit deiner ersten Aufgabe" else if (open == 0 && cancelled == tasks.size) "Keine offenen Aufgaben." else if (open == 0) "Alles erledigt. Stark." else "$open Aufgaben warten auf dich" , color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(
                         Modifier.size(68.dp).border(2.dp, Cyan.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
@@ -627,6 +652,7 @@ private fun TasksScreen(
                         Box(Modifier.size(7.dp).background(Success, RoundedCornerShape(50)))
                         Text("$done erledigt", color = Color(0xFFDCE8F3), fontSize = 11.sp)
                     }
+                    if (cancelled > 0) Text("$cancelled abgesagt", color = Color(0xFFFFB49F), fontSize = 11.sp)
                     Text("${tasks.size} gesamt", color = Color(0xFF9FB5C9), fontSize = 11.sp)
                 }
             }
@@ -695,6 +721,7 @@ private fun TasksScreen(
                             Text(task.title, color = if (task.done) Muted else Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None)
                             val details = buildList {
                                 add(task.category)
+                                if (task.done && task.analysisReason.startsWith("Abgesagt:")) add("Abgesagt")
                                 task.estimatedDurationMinutes?.let { add(if (it >= 60) "${it / 60} h${if (it % 60 != 0) " ${it % 60} min" else ""}" else "$it min") }
                                 if (task.effort != "unbekannt") add("Aufwand: ${task.effort}")
                                 if (task.energyLevel != "unbekannt") add("Energie: ${task.energyLevel}")

@@ -15,14 +15,14 @@ import org.json.JSONObject
 import java.util.TimeZone
 
 object CalendarEventManager {
-    data class Event(val id: Long, val title: String, val begin: Long, val end: Long, val location: String)
+    data class Event(val id: Long, val title: String, val begin: Long, val end: Long, val location: String, val description: String = "")
 
     fun readUpcoming(context: Context, days: Int = 180): List<Event> {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val begin = System.currentTimeMillis()
         val end = begin + days.toLong() * 24L * 60L * 60L * 1000L
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(begin.toString()).appendPath(end.toString()).build()
-        val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.CALENDAR_ID)
+        val projection = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.CALENDAR_ID, CalendarContract.Events.DESCRIPTION)
         val holidayCalendarIds = HolidayCalendarSourceFilter.holidayCalendarIds(context)
         val result = mutableListOf<Event>()
         context.contentResolver.query(uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { cursor ->
@@ -32,10 +32,11 @@ object CalendarEventManager {
             val finish = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val place = cursor.getColumnIndex(CalendarContract.Instances.EVENT_LOCATION)
             val calendarId = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
+            val description = cursor.getColumnIndex(CalendarContract.Events.DESCRIPTION)
             while (cursor.moveToNext()) {
                 val eventTitle = cursor.getString(title).orEmpty()
                 if (cursor.getLong(calendarId) in holidayCalendarIds || BadenWuerttembergHolidayCalendar.isHolidayTitle(eventTitle)) continue
-                result.add(Event(cursor.getLong(id), eventTitle, cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else ""))
+                result.add(Event(cursor.getLong(id), eventTitle, cursor.getLong(start), cursor.getLong(finish), if (place >= 0) cursor.getString(place).orEmpty() else "", if (description >= 0) cursor.getString(description).orEmpty() else ""))
             }
         }
         val zone = ZoneId.systemDefault()
@@ -76,7 +77,7 @@ object CalendarEventManager {
 
     fun contextJson(context: Context): JSONArray = JSONArray().apply {
         readUpcoming(context).distinctBy { it.id }.filter { isSingleEditableEvent(context, it.id) }.take(100).forEach { event ->
-            put(JSONObject().put("event_id", event.id).put("title", event.title).put("start_epoch_ms", event.begin).put("end_epoch_ms", event.end).put("location", event.location))
+            put(JSONObject().put("event_id", event.id).put("title", event.title).put("start_epoch_ms", event.begin).put("end_epoch_ms", event.end).put("location", event.location).put("description", event.description))
         }
     }
 
@@ -90,7 +91,7 @@ object CalendarEventManager {
             DebugLog.write(context, "CALENDAR_CANDIDATE_REJECTED", "Ungültige event_id | source=$source")
             return false
         }
-        val changed = update(context, eventId, candidate)
+        val changed = if (candidate.optString("action").equals("CANCEL", true)) cancelEvent(context, eventId, candidate) else update(context, eventId, candidate)
         DebugLog.write(
             context,
             if (changed) "CALENDAR_CANDIDATE_CONFIRMED" else "CALENDAR_CANDIDATE_NOT_APPLIED",
@@ -149,11 +150,40 @@ object CalendarEventManager {
         return created
     }
 
+    /** Löscht ausschließlich einen einzelnen, beschreibbaren Termin nach ausdrücklicher Bestätigung. */
+    fun cancelEvent(context: Context, eventId: Long, candidate: JSONObject): Boolean {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) return false
+        if (!isSingleEditableEvent(context, eventId)) {
+            DebugLog.write(context, "CALENDAR_CANCEL_BLOCKED", "eventId=$eventId | kein einzelner beschreibbarer Termin")
+            return false
+        }
+        val projection = arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.CALENDAR_ID)
+        var title = ""
+        var start = 0L
+        var end = 0L
+        var calendarId = -1L
+        context.contentResolver.query(CalendarContract.Events.CONTENT_URI, projection, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString()), null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return false
+            title = cursor.getString(0).orEmpty()
+            start = cursor.getLong(1)
+            end = cursor.getLong(2)
+            calendarId = cursor.getLong(3)
+        } ?: return false
+        if (candidate.optString("current_title", title) != title || candidate.optLong("current_start_epoch_ms", start) != start || candidate.optLong("current_end_epoch_ms", end) != end) {
+            DebugLog.write(context, "CALENDAR_CANCEL_STALE", "eventId=$eventId | Termin wurde seit der Analyse verändert")
+            return false
+        }
+        val deleted = context.contentResolver.delete(CalendarContract.Events.CONTENT_URI, "${CalendarContract.Events._ID}=? AND ${CalendarContract.Events.CALENDAR_ID}=?", arrayOf(eventId.toString(), calendarId.toString())) > 0
+        DebugLog.write(context, if (deleted) "CALENDAR_EVENT_CANCELLED" else "CALENDAR_EVENT_CANCEL_FAILED", "eventId=$eventId | title=${title.take(100)}")
+        return deleted
+    }
+
     fun update(context: Context, eventId: Long, candidate: JSONObject): Boolean {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("READ_CALENDAR-Berechtigung fehlt")
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) throw SecurityException("WRITE_CALENDAR-Berechtigung fehlt")
         val uri = CalendarContract.Events.CONTENT_URI
-        val projection = arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.RRULE, CalendarContract.Events.RDATE, CalendarContract.Events.ORIGINAL_ID)
+        val projection = arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.RRULE, CalendarContract.Events.RDATE, CalendarContract.Events.ORIGINAL_ID, CalendarContract.Events.DESCRIPTION)
         var oldTitle = ""
         var oldStart = 0L
         var oldEnd = 0L
@@ -161,15 +191,16 @@ object CalendarEventManager {
         var recurrenceRule = ""
         var recurrenceDates = ""
         var originalId = 0L
+        var oldDescription = ""
         context.contentResolver.query(uri, projection, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString()), null)?.use { c ->
             if (!c.moveToFirst()) return false
             oldTitle = c.getString(0).orEmpty(); oldStart = c.getLong(1); oldEnd = c.getLong(2); calendarId = c.getLong(3)
-            recurrenceRule = c.getString(4).orEmpty(); recurrenceDates = c.getString(5).orEmpty(); originalId = if (c.isNull(6)) 0L else c.getLong(6)
+            recurrenceRule = c.getString(4).orEmpty(); recurrenceDates = c.getString(5).orEmpty(); originalId = if (c.isNull(6)) 0L else c.getLong(6); oldDescription = c.getString(7).orEmpty()
         } ?: return false
         // Never rewrite an entire recurring series or an event in a calendar without edit access.
         if (calendarId < 0 || oldStart <= 0 || oldEnd <= oldStart || recurrenceRule.isNotBlank() || recurrenceDates.isNotBlank() || originalId > 0L || !calendarCanEdit(context, calendarId)) return false
         val expectedEnd = candidate.optLong("current_end_epoch_ms", oldEnd)
-        if (candidate.optLong("current_start_epoch_ms", oldStart) != oldStart || expectedEnd != oldEnd || candidate.optString("current_title", oldTitle) != oldTitle) {
+        if (candidate.optLong("current_start_epoch_ms", oldStart) != oldStart || expectedEnd != oldEnd || candidate.optString("current_title", oldTitle) != oldTitle || (candidate.has("current_description") && candidate.optString("current_description") != oldDescription)) {
             DebugLog.write(context, "CALENDAR_UPDATE_STALE", "eventId=$eventId | Termin wurde seit der Analyse verändert")
             return false
         }
@@ -181,6 +212,16 @@ object CalendarEventManager {
             put(CalendarContract.Events.DTEND, newEnd)
             if (candidate.has("new_title") && candidate.optString("new_title").isNotBlank()) put(CalendarContract.Events.TITLE, candidate.optString("new_title").take(200))
             if (candidate.has("new_location")) put(CalendarContract.Events.EVENT_LOCATION, candidate.optString("new_location").take(300))
+            if (candidate.has("new_description")) {
+                val incomingDescription = candidate.optString("new_description").trim()
+                val mergedDescription = when {
+                    incomingDescription.isBlank() -> oldDescription
+                    oldDescription.isBlank() || incomingDescription.contains(oldDescription, ignoreCase = true) -> incomingDescription
+                    oldDescription.contains(incomingDescription, ignoreCase = true) -> oldDescription
+                    else -> "$oldDescription\n\n$incomingDescription"
+                }
+                put(CalendarContract.Events.DESCRIPTION, mergedDescription.take(2000))
+            }
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
         }
         val changed = context.contentResolver.update(CalendarContract.Events.CONTENT_URI, values, "${CalendarContract.Events._ID}=?", arrayOf(eventId.toString())) > 0
